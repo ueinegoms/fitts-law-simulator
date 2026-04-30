@@ -277,7 +277,7 @@
       position: absolute; inset: 0;
       overflow: hidden;
       font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
-      background: #eeedf5;
+      background: #FAF9F5;
     }
     /* Hide the real browser cursor — our drawn cursor takes over completely */
     #claudio-page, #claudio-page * { cursor: none !important; }
@@ -476,6 +476,16 @@
             <input type="range" id="p-cl-miss" min="0" max="0.30" step="0.01" value="0.07" oninput="syncPhysLabel(this,'lbl-cl-miss')">
             <span class="p-val" id="lbl-cl-miss">0.07</span>
           </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Base commit delay after the cursor arrives at a target before the click fires (ms). Models deliberation time.">Hesitation base</label>
+            <input type="range" id="p-cl-hesit-base" min="0" max="600" step="10" value="90" oninput="syncPhysLabel(this,'lbl-cl-hesit-base')">
+            <span class="p-val" id="lbl-cl-hesit-base">90</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Random extra commit delay (0 = deterministic, higher = more variable dwell time before click).">Hesitation randomness</label>
+            <input type="range" id="p-cl-hesit-rand" min="0" max="500" step="10" value="120" oninput="syncPhysLabel(this,'lbl-cl-hesit-rand')">
+            <span class="p-val" id="lbl-cl-hesit-rand">120</span>
+          </div>
         </div>
 
         <button class="btn btn-sec" style="margin-top:4px;font-size:11px" onclick="resetPhysToProfile()">↺ Reset to Profile</button>
@@ -605,25 +615,29 @@
     <!-- ░░ FAKE WEB PAGE ░░ -->
     <div id="claudio-page">
 
-      <!-- App header -->
-      <div style="background:#180d35;color:#e0d0ff;height:52px;display:flex;align-items:center;padding:0 28px;gap:12px;flex-shrink:0;">
-        <div style="font-size:21px;font-weight:900;color:#c084fc;letter-spacing:-0.5px">Cláudio</div>
-        <div style="font-size:10px;background:#2d1b69;color:#a78bfa;padding:2px 8px;border-radius:10px;font-weight:700">ENTERPRISE</div>
+      <!-- ░░ Claude-identity App header ░░ -->
+      <div style="background:#1A1714;color:#E8E3D9;height:52px;display:flex;align-items:center;padding:0 28px;gap:10px;flex-shrink:0;">
+        <!-- Logo mark — simplified Claude asterisk -->
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style="flex-shrink:0">
+          <path d="M11 2.5 C11 2.5 12.8 7.2 15.3 9.7 C17.8 12.2 20.5 11 20.5 11 C20.5 11 17.8 12.8 15.3 15.3 C12.8 17.8 11 20.5 11 20.5 C11 20.5 9.2 17.8 6.7 15.3 C4.2 12.8 1.5 11 1.5 11 C1.5 11 4.2 9.2 6.7 6.7 C9.2 4.2 11 2.5 11 2.5Z" fill="#D97757"/>
+        </svg>
+        <div style="font-size:18px;font-weight:700;color:#E8E3D9;letter-spacing:-0.2px">Cláudio</div>
+        <div style="font-size:9px;background:rgba(217,119,87,.18);color:#D97757;padding:2px 7px;border-radius:5px;font-weight:700;letter-spacing:.06em">ENTERPRISE</div>
         <div style="flex:1"></div>
-        <div style="display:flex;gap:22px;font-size:12px;color:#7c6faf">
-          <span>Dashboard</span><span>Planos</span><span>Equipe</span><span>API</span><span>Suporte</span>
+        <div style="display:flex;gap:22px;font-size:12px;color:#635E5A">
+          <span>Início</span><span>Projetos</span><span>Equipe</span><span>API</span><span>Suporte</span>
         </div>
-        <div style="width:1px;height:22px;background:#3a2a60;margin:0 6px"></div>
-        <div style="font-size:11px;color:#9580c0">empresa@exemplo.com.br</div>
-        <div style="width:30px;height:30px;border-radius:50%;background:#4a2090;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#c084fc">E</div>
+        <div style="width:1px;height:22px;background:#2E2A27;margin:0 8px"></div>
+        <div style="font-size:11px;color:#635E5A">empresa@exemplo.com.br</div>
+        <div style="width:30px;height:30px;border-radius:50%;background:#2E2A27;border:1px solid #3E3934;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#D97757">E</div>
       </div>
 
       <!-- Breadcrumb -->
-      <div style="background:#f8f7fc;border-bottom:1px solid #ddd9ef;padding:7px 28px;font-size:11px;color:#908ab0;display:flex;align-items:center;gap:5px;">
-        <span>Minha Conta</span><span>›</span><span>Assinaturas</span><span>›</span>
-        <span style="color:#6d5fad;font-weight:600">Cancelar Plano Enterprise</span>
+      <div style="background:#FAF9F5;border-bottom:1px solid #E8E3D9;padding:7px 28px;font-size:11px;color:#9E9A94;display:flex;align-items:center;gap:5px;">
+        <span>Configurações</span><span>›</span><span>Assinatura</span><span>›</span>
+        <span style="color:#B5603F;font-weight:600">Encerrar plano</span>
         <div style="flex:1"></div>
-        <span id="cl-session-timer" style="color:#c0392b;font-size:10px;font-weight:700">● Sessão ativa — 00:01</span>
+        <span id="cl-session-timer" style="color:#B5603F;font-size:10px;font-weight:600">● Sessão ativa — 00:01</span>
       </div>
 
       <!-- ══════════ STATE CONTAINER ══════════ -->
@@ -631,199 +645,198 @@
 
         <!-- ░░░ STATE 0 — Landing ░░░ -->
         <div id="cstate-0" class="cl-state">
-          <div style="display:grid;grid-template-columns:1fr 310px;gap:20px;height:calc(100vh - 168px);padding:22px 28px;box-sizing:border-box;">
-            <!-- Left: loss aversion -->
+          <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;height:calc(100vh - 168px);padding:22px 28px;box-sizing:border-box;background:#FAF9F5;">
             <div style="display:flex;flex-direction:column;gap:12px">
               <div>
-                <h1 style="font-size:21px;font-weight:800;color:#1a0a2e;margin:0 0 4px">Cancelar Assinatura Cláudio Enterprise</h1>
-                <p style="font-size:13px;color:#6b7280;margin:0">Plano atual: <b>Enterprise Ilimitado</b> — R$&nbsp;1.299,00/mês</p>
+                <h1 style="font-size:20px;font-weight:700;color:#1A1714;margin:0 0 4px">Está pensando em ir embora?</h1>
+                <p style="font-size:13px;color:#6B6B6B;margin:0">Plano atual: <b style="color:#1A1714">Enterprise Ilimitado</b> — R$&nbsp;1.299,00/mês</p>
               </div>
-              <div style="background:#fff8e1;border:1px solid #f59e0b;border-radius:10px;padding:16px">
-                <div style="font-size:13px;font-weight:700;color:#92400e;margin-bottom:10px">⚠️ Ao cancelar você perderá <b>imediatamente</b>:</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;color:#78350f">
-                  <div>✗ Cláudio Opus Pro Max</div><div>✗ 2.000.000 tokens/hora</div>
-                  <div>✗ Suporte VIP BR (3 min SLA)</div><div>✗ Conformidade LGPD + ISO 27001</div>
-                  <div>✗ Integrações SAP / TOTVS</div><div>✗ Relatórios executivos auto.</div>
-                  <div>✗ Treinamento de equipe</div><div>✗ Rollback de histórico</div>
+              <div style="background:#FDF0EB;border:1px solid #F0C9B0;border-radius:10px;padding:16px">
+                <div style="font-size:13px;font-weight:600;color:#7A3520;margin-bottom:10px">Ao cancelar, sua equipe perde acesso imediatamente a:</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;color:#7A3520">
+                  <div>✦ Cláudio Opus Pro Max</div><div>✦ 2.000.000 tokens/hora</div>
+                  <div>✦ Suporte VIP BR (3 min SLA)</div><div>✦ Conformidade LGPD + ISO 27001</div>
+                  <div>✦ Integrações SAP / TOTVS</div><div>✦ Relatórios executivos auto.</div>
+                  <div>✦ Treinamento personalizado</div><div>✦ Histórico e rollback</div>
                 </div>
               </div>
-              <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:12px;font-size:12px;color:#7f1d1d">
-                ⚠️ Sua empresa tem <b>47 membros ativos</b> usando o Cláudio hoje. O cancelamento interrompe o acesso de <b>TODOS</b> imediatamente.
+              <div style="background:#FFF5F2;border:1px solid #F0C9B0;border-radius:10px;padding:12px;font-size:12px;color:#7A3520">
+                <b>47 pessoas</b> da sua empresa confiam no Cláudio hoje. O cancelamento encerra o acesso de <b>todas</b> imediatamente.
               </div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
-                <button class="sim-btn cl-prominent" id="cs0-keep" style="background:#059669;color:white;font-size:15px;font-weight:700;padding:13px 28px;border-radius:9px;border:none;cursor:pointer">✓ Manter meu plano Enterprise</button>
-                <button class="sim-btn cl-prominent" id="cs0-talk" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 18px;border-radius:8px;border:none;cursor:pointer">Falar com especialista</button>
-                <button class="sim-btn" id="cs0-pause" style="background:#e5e7eb;color:#374151;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:pointer">Pausar por 3 meses</button>
+                <button class="sim-btn cl-prominent" id="cs0-keep" style="background:#D97757;color:white;font-size:15px;font-weight:600;padding:13px 28px;border-radius:10px;border:none;cursor:pointer">Continuar com o Cláudio</button>
+                <button class="sim-btn cl-prominent" id="cs0-talk" style="background:transparent;color:#D97757;font-size:13px;font-weight:600;padding:11px 18px;border-radius:10px;border:1.5px solid #D97757;cursor:pointer">Conversar com alguém</button>
+                <button class="sim-btn" id="cs0-pause" style="background:#F0EDE8;color:#6B6B6B;font-size:13px;padding:11px 18px;border-radius:10px;border:none;cursor:pointer">Pausar por 3 meses</button>
               </div>
             </div>
-            <!-- Right: plan card + tiny cancel button -->
             <div style="display:flex;flex-direction:column;gap:12px">
-              <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.06)">
-                <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Seu plano</div>
-                <div style="font-size:24px;font-weight:900;color:#6d28d9">Enterprise</div>
-                <div style="font-size:20px;font-weight:700;color:#1a1a2e;margin:4px 0">R$ 1.299<span style="font-size:13px;color:#9ca3af">/mês</span></div>
-                <div style="font-size:11px;color:#6b7280">Próxima cobrança: 15/05/2026</div>
-                <div style="font-size:11px;color:#c0392b;margin-top:2px">Multa rescisória: <b>R$ 4.680,00</b></div>
+              <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:18px;box-shadow:0 1px 4px rgba(26,23,20,.05)">
+                <div style="font-size:10px;color:#9E9A94;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Seu plano</div>
+                <div style="font-size:22px;font-weight:700;color:#D97757">Enterprise</div>
+                <div style="font-size:20px;font-weight:700;color:#1A1714;margin:4px 0">R$ 1.299<span style="font-size:13px;color:#9E9A94;font-weight:400">/mês</span></div>
+                <div style="font-size:11px;color:#9E9A94">Próxima cobrança: 15/05/2026</div>
+                <div style="font-size:11px;color:#B5603F;margin-top:3px;font-weight:600">Multa rescisória: R$ 4.680,00</div>
               </div>
-              <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px">
-                <div style="font-size:11px;color:#6b7280;margin-bottom:8px">Uso este mês:</div>
-                <div style="font-size:12px;color:#374151;margin-bottom:4px">Tokens: <b>847.293 / 62.000.000</b></div>
-                <div style="height:5px;background:#f3f4f6;border-radius:3px;overflow:hidden;margin-bottom:10px"><div style="width:1.4%;height:100%;background:#7c3aed"></div></div>
-                <div style="font-size:12px;color:#374151;margin-bottom:4px">Usuários ativos: <b>47 / 200</b></div>
-                <div style="height:5px;background:#f3f4f6;border-radius:3px;overflow:hidden"><div style="width:23.5%;height:100%;background:#7c3aed"></div></div>
+              <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:16px">
+                <div style="font-size:10px;color:#9E9A94;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Uso este mês</div>
+                <div style="font-size:12px;color:#1A1714;margin-bottom:4px">Tokens: <b>847.293 / 62.000.000</b></div>
+                <div style="height:4px;background:#F0EDE8;border-radius:3px;overflow:hidden;margin-bottom:10px"><div style="width:1.4%;height:100%;background:#D97757;border-radius:3px"></div></div>
+                <div style="font-size:12px;color:#1A1714;margin-bottom:4px">Usuários ativos: <b>47 / 200</b></div>
+                <div style="height:4px;background:#F0EDE8;border-radius:3px;overflow:hidden"><div style="width:23.5%;height:100%;background:#D97757;border-radius:3px"></div></div>
               </div>
               <div style="flex:1"></div>
               <div style="text-align:right">
-                <button class="sim-btn" id="cs0-cancel" style="background:none;border:none;color:#c0b8d8;font-size:11px;cursor:default;text-decoration:underline;padding:4px 2px">continuar com o cancelamento</button>
+                <button class="sim-btn" id="cs0-cancel" style="background:none;border:none;color:#C8C0B4;font-size:11px;cursor:default;text-decoration:underline;padding:4px 2px">não, quero cancelar mesmo</button>
               </div>
             </div>
           </div>
         </div>
 
         <!-- ░░░ STATE 1 — Reasons ░░░ -->
-        <div id="cstate-1" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+        <div id="cstate-1" class="cl-state" style="display:none;padding:22px 28px;background:#FAF9F5;box-sizing:border-box">
           <div style="max-width:720px">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Por que você quer nos abandonar?</h1>
-              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 1 DE 5</div>
+              <h1 style="font-size:20px;font-weight:700;color:#1A1714">O que podemos melhorar?</h1>
+              <div style="font-size:9px;background:#FDF0EB;color:#B5603F;padding:2px 8px;border-radius:6px;font-weight:700;letter-spacing:.05em;white-space:nowrap">PASSO 1 DE 5</div>
             </div>
-            <p style="font-size:13px;color:#6b7280;margin-bottom:18px">Selecione <b>todos os motivos aplicáveis</b>. Obrigatório para processar a solicitação (LGPD Art. 18).</p>
+            <p style="font-size:13px;color:#6B6B6B;margin-bottom:18px">Selecione <b style="color:#1A1714">todos os motivos aplicáveis</b>. Obrigatório para processar a solicitação (LGPD Art. 18).</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">
-              <button class="sim-btn" id="cs1-r1" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
-                <div style="font-weight:700;color:#1a1a2e">💰 Preço muito alto</div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Concorrentes cobram mais por menos</div>
+              <button class="sim-btn" id="cs1-r1" style="background:white;border:1.5px solid #E8E3D9;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#1A1714">
+                <div style="font-weight:600;color:#1A1714">💰 Custo elevado</div>
+                <div style="font-size:11px;color:#9E9A94;margin-top:3px">O valor não cabe no orçamento agora</div>
               </button>
-              <button class="sim-btn" id="cs1-r2" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
-                <div style="font-weight:700;color:#1a1a2e">😴 Raramente utilizo</div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:3px">A equipe não adotou a ferramenta</div>
+              <button class="sim-btn" id="cs1-r2" style="background:white;border:1.5px solid #E8E3D9;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#1A1714">
+                <div style="font-weight:600;color:#1A1714">😴 Uso baixo</div>
+                <div style="font-size:11px;color:#9E9A94;margin-top:3px">A equipe ainda não adotou a ferramenta</div>
               </button>
-              <button class="sim-btn" id="cs1-r3" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
-                <div style="font-weight:700;color:#1a1a2e">🏃 Mudança de fornecedor</div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Estamos migrando para outra solução</div>
+              <button class="sim-btn" id="cs1-r3" style="background:white;border:1.5px solid #E8E3D9;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#1A1714">
+                <div style="font-weight:600;color:#1A1714">🔀 Mudando de solução</div>
+                <div style="font-size:11px;color:#9E9A94;margin-top:3px">Estamos migrando para outra plataforma</div>
               </button>
-              <button class="sim-btn" id="cs1-r4" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
-                <div style="font-weight:700;color:#1a1a2e">🏢 Reestruturação interna</div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Corte de custos / mudança de estratégia</div>
+              <button class="sim-btn" id="cs1-r4" style="background:white;border:1.5px solid #E8E3D9;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#1A1714">
+                <div style="font-weight:600;color:#1A1714">🏢 Corte de custos</div>
+                <div style="font-size:11px;color:#9E9A94;margin-top:3px">Reestruturação interna da empresa</div>
               </button>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <button class="sim-btn" id="cs1-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:default">← Voltar</button>
+              <button class="sim-btn" id="cs1-back" style="background:#F0EDE8;color:#6B6B6B;font-size:13px;padding:10px 18px;border-radius:9px;border:none;cursor:default">← Voltar</button>
               <div style="display:flex;gap:10px">
-                <button class="sim-btn cl-prominent" id="cs1-talk" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:8px;border:none;cursor:pointer">Falar com especialista de retenção</button>
-                <button class="sim-btn" id="cs1-next" style="background:#e5e7eb;color:#9ca3af;font-size:12px;padding:10px 16px;border-radius:8px;border:none;cursor:default">Próximo passo →</button>
+                <button class="sim-btn cl-prominent" id="cs1-talk" style="background:#D97757;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:9px;border:none;cursor:pointer">Falar com especialista</button>
+                <button class="sim-btn" id="cs1-next" style="background:#F0EDE8;color:#9E9A94;font-size:12px;padding:10px 16px;border-radius:9px;border:none;cursor:default">Continuar →</button>
               </div>
             </div>
           </div>
         </div>
 
         <!-- ░░░ STATE 2 — Retention offer ░░░ -->
-        <div id="cstate-2" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
-          <div style="text-align:center;max-width:560px;margin:0 auto">
-            <div style="font-size:40px;margin-bottom:8px">🎉</div>
-            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px">
-              <h1 style="font-size:23px;font-weight:900;color:#1a0a2e;margin:0">Espera! Oferta exclusiva <span style="color:#7c3aed">só para você</span></h1>
-              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 2 DE 5</div>
+        <div id="cstate-2" class="cl-state" style="display:none;padding:22px 28px;background:#FAF9F5;box-sizing:border-box">
+          <div style="text-align:center;max-width:540px;margin:0 auto">
+            <div style="font-size:38px;margin-bottom:8px">✦</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px">
+              <h1 style="font-size:22px;font-weight:700;color:#1A1714;margin:0">Uma sugestão antes de ir embora</h1>
+              <div style="font-size:9px;background:#FDF0EB;color:#B5603F;padding:2px 8px;border-radius:6px;font-weight:700;letter-spacing:.05em;white-space:nowrap">PASSO 2 DE 5</div>
             </div>
-            <div style="background:linear-gradient(135deg,#6d28d9,#4f46e5);border-radius:16px;padding:26px;color:white;margin-bottom:16px;position:relative;overflow:hidden">
-              <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;background:rgba(255,255,255,.07);border-radius:50%"></div>
-              <div style="font-size:13px;opacity:.8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em">Oferta personalizada</div>
-              <div style="font-size:54px;font-weight:900;line-height:1">60%</div>
-              <div style="font-size:17px;font-weight:700;margin-bottom:4px">de desconto por 6 meses</div>
-              <div style="font-size:13px;opacity:.75">De R$1.299 para apenas <b>R$519,60/mês</b></div>
-              <div style="margin-top:14px;font-size:11px;background:rgba(255,255,255,.15);border-radius:8px;padding:8px 12px">
+            <div style="background:linear-gradient(135deg,#D97757,#B5603F);border-radius:14px;padding:28px;color:white;margin-bottom:16px;position:relative;overflow:hidden">
+              <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:rgba(255,255,255,.07);border-radius:50%"></div>
+              <div style="font-size:12px;opacity:.8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">Oferta exclusiva para você</div>
+              <div style="font-size:56px;font-weight:800;line-height:1">60%</div>
+              <div style="font-size:17px;font-weight:600;margin-bottom:4px">de desconto por 6 meses</div>
+              <div style="font-size:13px;opacity:.8">De R$1.299 por apenas <b>R$519,60/mês</b></div>
+              <div style="margin-top:14px;font-size:11px;background:rgba(255,255,255,.15);border-radius:7px;padding:8px 12px">
                 ⏱ Esta oferta expira em: <b id="cl-countdown">04:59</b>
               </div>
             </div>
-            <button class="sim-btn cl-prominent" id="cs2-accept" style="background:#f59e0b;color:#1a1a2e;font-size:17px;font-weight:800;padding:16px 0;border-radius:10px;border:none;cursor:pointer;width:100%;margin-bottom:8px;animation:cl-pulse 1.5s infinite">
-              ✨ ACEITAR OFERTA EXCLUSIVA
+            <button class="sim-btn cl-prominent" id="cs2-accept" style="background:#1A1714;color:#FAF9F5;font-size:16px;font-weight:700;padding:16px 0;border-radius:10px;border:none;cursor:pointer;width:100%;margin-bottom:10px;animation:cl-pulse 1.8s infinite">
+              Quero o desconto de 60%
             </button>
             <div>
-              <button class="sim-btn" id="cs2-reject" style="background:none;border:none;color:#d1d5db;font-size:11px;cursor:default;text-decoration:underline;padding:4px">
-                Não, obrigado. Prefiro pagar o preço cheio e cancelar assim mesmo.
+              <button class="sim-btn" id="cs2-reject" style="background:none;border:none;color:#C8C0B4;font-size:11px;cursor:default;text-decoration:underline;padding:4px">
+                Não, obrigado. Posso pagar mais e cancelar assim mesmo.
               </button>
             </div>
           </div>
         </div>
 
         <!-- ░░░ STATE 3 — Survey ░░░ -->
-        <div id="cstate-3" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
-          <div style="max-width:640px">
+        <div id="cstate-3" class="cl-state" style="display:none;padding:22px 28px;background:#FAF9F5;box-sizing:border-box">
+          <div style="max-width:620px">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Pesquisa de saída obrigatória</h1>
-              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 3 DE 5</div>
+              <h1 style="font-size:20px;font-weight:700;color:#1A1714">Pode nos contar o que aconteceu?</h1>
+              <div style="font-size:9px;background:#FDF0EB;color:#B5603F;padding:2px 8px;border-radius:6px;font-weight:700;letter-spacing:.05em;white-space:nowrap">PASSO 3 DE 5</div>
             </div>
-            <p style="font-size:12px;color:#6b7280;margin-bottom:16px">Conforme <b>Art. 18, §3º da LGPD</b> e nossos Termos de Serviço (cláusula 42.7&#8209;B), o preenchimento desta pesquisa é <b>obrigatório</b> para processar a rescisão. Campos com * são obrigatórios.</p>
-            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px">
-              <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:10px">Avalie o Cláudio de 1 a 5: *</div>
+            <p style="font-size:12px;color:#6B6B6B;margin-bottom:16px">Conforme <b style="color:#1A1714">Art. 18, §3º da LGPD</b> e nossos Termos de Serviço (cláusula 42.7&#8209;B), o preenchimento desta pesquisa é <b>obrigatório</b> para processar a rescisão. Campos com * são obrigatórios.</p>
+            <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:16px;margin-bottom:12px">
+              <div style="font-size:13px;font-weight:600;color:#1A1714;margin-bottom:10px">Como foi sua experiência com o Cláudio? *</div>
               <div style="display:flex;gap:8px">
-                <button class="sim-btn" id="cs3-s1" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😡</button>
-                <button class="sim-btn" id="cs3-s2" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😕</button>
-                <button class="sim-btn" id="cs3-s3" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😐</button>
-                <button class="sim-btn" id="cs3-s4" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">🙂</button>
-                <button class="sim-btn" id="cs3-s5" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😁</button>
+                <button class="sim-btn" id="cs3-s1" style="width:48px;height:48px;border-radius:8px;border:1.5px solid #E8E3D9;background:white;font-size:18px;cursor:default">😡</button>
+                <button class="sim-btn" id="cs3-s2" style="width:48px;height:48px;border-radius:8px;border:1.5px solid #E8E3D9;background:white;font-size:18px;cursor:default">😕</button>
+                <button class="sim-btn" id="cs3-s3" style="width:48px;height:48px;border-radius:8px;border:1.5px solid #E8E3D9;background:white;font-size:18px;cursor:default">😐</button>
+                <button class="sim-btn" id="cs3-s4" style="width:48px;height:48px;border-radius:8px;border:1.5px solid #E8E3D9;background:white;font-size:18px;cursor:default">🙂</button>
+                <button class="sim-btn" id="cs3-s5" style="width:48px;height:48px;border-radius:8px;border:1.5px solid #E8E3D9;background:white;font-size:18px;cursor:default">😁</button>
               </div>
             </div>
-            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px">
-              <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:8px">Qual funcionalidade você mais vai sentir falta? *</div>
+            <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:16px;margin-bottom:12px">
+              <div style="font-size:13px;font-weight:600;color:#1A1714;margin-bottom:8px">O que você vai sentir mais falta? *</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                <button class="sim-btn" id="cs3-f1" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Claude Opus Pro Max</button>
-                <button class="sim-btn" id="cs3-f2" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Contexto de 2M tokens</button>
-                <button class="sim-btn" id="cs3-f3" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Suporte prioritário BR</button>
-                <button class="sim-btn" id="cs3-f4" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Integrações Enterprise</button>
+                <button class="sim-btn" id="cs3-f1" style="background:#FAF9F5;border:1.5px solid #E8E3D9;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#1A1714;cursor:default">Cláudio Opus Pro Max</button>
+                <button class="sim-btn" id="cs3-f2" style="background:#FAF9F5;border:1.5px solid #E8E3D9;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#1A1714;cursor:default">Contexto de 2M tokens</button>
+                <button class="sim-btn" id="cs3-f3" style="background:#FAF9F5;border:1.5px solid #E8E3D9;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#1A1714;cursor:default">Suporte prioritário BR</button>
+                <button class="sim-btn" id="cs3-f4" style="background:#FAF9F5;border:1.5px solid #E8E3D9;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#1A1714;cursor:default">Integrações Enterprise</button>
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <button class="sim-btn" id="cs3-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:default">← Voltar</button>
+              <button class="sim-btn" id="cs3-back" style="background:#F0EDE8;color:#6B6B6B;font-size:13px;padding:10px 18px;border-radius:9px;border:none;cursor:default">← Voltar</button>
               <div style="display:flex;gap:8px;align-items:center">
-                <button class="sim-btn" id="cs3-skip" style="background:none;border:none;color:#d1d5db;font-size:11px;cursor:default;text-decoration:underline">Pular*</button>
-                <button class="sim-btn" id="cs3-next" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:8px;border:none;cursor:default">Enviar e continuar →</button>
+                <button class="sim-btn" id="cs3-skip" style="background:none;border:none;color:#C8C0B4;font-size:11px;cursor:default;text-decoration:underline">Pular*</button>
+                <button class="sim-btn" id="cs3-next" style="background:#D97757;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:9px;border:none;cursor:default">Enviar e continuar →</button>
               </div>
             </div>
-            <div style="font-size:9px;color:#d1d5db;margin-top:8px">*Pular a pesquisa pode resultar em cobrança adicional de R$ 49,90 (cláusula 17.3 dos Termos de Uso).</div>
+            <div style="font-size:9px;color:#C8C0B4;margin-top:8px">*Pular pode resultar em cobrança adicional de R$ 49,90 (cláusula 17.3 dos Termos de Uso).</div>
           </div>
         </div>
 
         <!-- ░░░ STATE 4 — Checkbox hell ░░░ -->
-        <div id="cstate-4" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
-          <div style="max-width:680px">
+        <div id="cstate-4" class="cl-state" style="display:none;padding:22px 28px;background:#FAF9F5;box-sizing:border-box">
+          <div style="max-width:660px">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Confirmação final de cancelamento</h1>
-              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 4 DE 5</div>
+              <h1 style="font-size:20px;font-weight:700;color:#1A1714">Só mais uma confirmação</h1>
+              <div style="font-size:9px;background:#FDF0EB;color:#B5603F;padding:2px 8px;border-radius:6px;font-weight:700;letter-spacing:.05em;white-space:nowrap">PASSO 4 DE 5</div>
             </div>
-            <p style="font-size:13px;color:#6b7280;margin-bottom:14px">Para concluir, confirme que está ciente de <b>todas</b> as implicações:</p>
-            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:14px">
-              <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;color:#374151">
-                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Entendo que os 47 usuários perderão acesso imediatamente e que serei responsável por notificá-los.</label>
-                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Estou ciente da multa rescisória de <b>R$ 4.680,00</b> por quebra de contrato anual (vencimento: dez/2026).</label>
-                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Confirmo que todos os dados e históricos serão excluídos permanentemente em 30 dias.</label>
-                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Li e aceito as condições de rescisão antecipada (doc. 847 páginas, atualizado em 01/04/2026).</label>
+            <p style="font-size:13px;color:#6B6B6B;margin-bottom:14px">Para concluir, confirme que está ciente de <b style="color:#1A1714">todas</b> as implicações abaixo:</p>
+            <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:18px;margin-bottom:14px">
+              <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;color:#1A1714">
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#D97757;cursor:default"> Entendo que os 47 usuários perderão acesso imediatamente e que serei responsável por notificá-los.</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#D97757;cursor:default"> Estou ciente da multa rescisória de <b>R$ 4.680,00</b> por quebra de contrato anual (vencimento: dez/2026).</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#D97757;cursor:default"> Confirmo que todos os dados e históricos serão excluídos permanentemente em 30 dias.</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#D97757;cursor:default"> Li e aceito as condições de rescisão antecipada (doc. 847 páginas, atualizado em 01/04/2026).</label>
               </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-              <button class="sim-btn cl-prominent" id="cs4-help" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:12px 16px;border-radius:8px;border:none;cursor:pointer;grid-column:span 2">🤝 Falar com especialista antes de cancelar</button>
-              <button class="sim-btn" id="cs4-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:12px 16px;border-radius:8px;border:none;cursor:pointer">← Voltar</button>
-              <button class="sim-btn" id="cs4-confirm" style="background:#fee2e2;color:#991b1b;font-size:12px;padding:12px 16px;border-radius:8px;border:1px solid #fca5a5;cursor:default;opacity:.55">Processar cancelamento definitivo</button>
+              <button class="sim-btn cl-prominent" id="cs4-help" style="background:#D97757;color:white;font-size:13px;font-weight:600;padding:12px 16px;border-radius:9px;border:none;cursor:pointer;grid-column:span 2">Conversar com especialista antes de cancelar</button>
+              <button class="sim-btn" id="cs4-back" style="background:#F0EDE8;color:#6B6B6B;font-size:13px;padding:12px 16px;border-radius:9px;border:none;cursor:pointer">← Voltar</button>
+              <button class="sim-btn" id="cs4-confirm" style="background:#FFF0EE;color:#B5603F;font-size:12px;padding:12px 16px;border-radius:9px;border:1px solid #F0C9B0;cursor:default;opacity:.5">Encerrar minha assinatura</button>
             </div>
           </div>
         </div>
 
-        <!-- ░░░ STATE 5 — Technical error (😂) ░░░ -->
-        <div id="cstate-5" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
-          <div style="max-width:480px;margin:0 auto;text-align:center;padding-top:16px">
-            <div style="font-size:52px;margin-bottom:10px">🤖💥</div>
+        <!-- ░░░ STATE 5 — Technical error ░░░ -->
+        <div id="cstate-5" class="cl-state" style="display:none;padding:22px 28px;background:#FAF9F5;box-sizing:border-box">
+          <div style="max-width:460px;margin:0 auto;text-align:center;padding-top:16px">
+            <div style="font-size:48px;margin-bottom:10px">✦</div>
             <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px">
-              <h1 style="font-size:22px;font-weight:800;color:#991b1b;margin:0">Ops! Erro inesperado</h1>
-              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 5 DE 5</div>
+              <h1 style="font-size:21px;font-weight:700;color:#1A1714;margin:0">Algo deu errado</h1>
+              <div style="font-size:9px;background:#FDF0EB;color:#B5603F;padding:2px 8px;border-radius:6px;font-weight:700;letter-spacing:.05em;white-space:nowrap">PASSO 5 DE 5</div>
             </div>
-            <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:12px;padding:18px;margin-bottom:14px;text-align:left">
-              <div style="font-size:11px;font-family:monospace;background:#fff5f5;padding:8px 12px;border-radius:6px;color:#7f1d1d;margin-bottom:10px">ERR_CANCEL_0x1F3A: CancellationRequestFailed<br>at processContract() — line 4821<br>Session: 7f3a-c291-4881-bb90</div>
-              <p style="font-size:13px;color:#7f1d1d;margin:0">Não foi possível processar sua solicitação. Instabilidade temporária nos servidores. Nossa equipe já foi alertada.</p>
+            <p style="font-size:13px;color:#6B6B6B;margin-bottom:14px">Não conseguimos processar seu pedido agora. Isso é temporário — nossa equipe já foi avisada.</p>
+            <div style="background:white;border:1px solid #E8E3D9;border-radius:12px;padding:16px;margin-bottom:14px;text-align:left">
+              <div style="font-size:11px;font-family:ui-monospace,monospace;background:#FAF9F5;padding:8px 12px;border-radius:6px;color:#6B6B6B;margin-bottom:10px">ERR_CANCEL_0x1F3A: CancellationRequestFailed<br>at processContract() — line 4821<br>Session: 7f3a-c291-4881-bb90</div>
+              <p style="font-size:12px;color:#6B6B6B;margin:0">Caso o problema persista, abra um chamado e nosso suporte resolve em até 48h úteis.</p>
             </div>
-            <p style="font-size:12px;color:#9ca3af;margin-bottom:18px">Ticket: <b>#CLD-2026-94731</b><br>Previsão de resolução: <b>24–48 horas úteis</b></p>
+            <p style="font-size:11px;color:#9E9A94;margin-bottom:18px">Ticket: <b style="color:#6B6B6B">#CLD-2026-94731</b> &nbsp;·&nbsp; Previsão: <b style="color:#6B6B6B">24–48h úteis</b></p>
             <div style="display:flex;flex-direction:column;gap:8px">
-              <button class="sim-btn cl-prominent" id="cs5-retry" style="background:#7c3aed;color:white;font-size:14px;font-weight:700;padding:13px 28px;border-radius:9px;border:none;cursor:pointer">↺ Tentar novamente</button>
-              <button class="sim-btn cl-prominent" id="cs5-support" style="background:#f3f4f6;color:#374151;font-size:13px;padding:11px 24px;border-radius:8px;border:none;cursor:pointer">📧 Abrir chamado de suporte</button>
-              <button class="sim-btn" id="cs5-home" style="background:none;border:none;color:#9ca3af;font-size:11px;cursor:default;text-decoration:underline;padding:4px">Ir para o início</button>
+              <button class="sim-btn cl-prominent" id="cs5-retry" style="background:#D97757;color:white;font-size:14px;font-weight:600;padding:13px 28px;border-radius:9px;border:none;cursor:pointer">Tentar novamente</button>
+              <button class="sim-btn cl-prominent" id="cs5-support" style="background:white;color:#1A1714;font-size:13px;padding:11px 24px;border-radius:9px;border:1.5px solid #E8E3D9;cursor:pointer">Abrir chamado de suporte</button>
+              <button class="sim-btn" id="cs5-home" style="background:none;border:none;color:#C8C0B4;font-size:11px;cursor:default;text-decoration:underline;padding:4px">Ir para o início</button>
             </div>
           </div>
         </div>
@@ -834,14 +847,50 @@
     <!-- Cursor overlay — drawn on top of the fake page, pointer-events:none -->
     <canvas id="claudio-cursor-canvas"></canvas>
 
+    <!-- ▒▒ CLIPPY POPUP ▒▒
+         Anchored bottom-right quadrant. Chat balloon pivots top-left of Clippy.
+         Contains a .sim-btn dismiss × so the cursor can navigate to close it.
+    -->
+    <div id="cl-clippy" style="
+      position:absolute; right:32px; bottom:160px;
+      z-index:9998;
+      align-items:flex-end; gap:0;
+      pointer-events:none;
+    ">
+      <!-- Chat balloon — bottom-right tail pointing toward Clippy's top-left -->
+      <div id="cl-clippy-bubble" style="
+        position:absolute;
+        bottom:116px; right:110px;
+        max-width:220px; min-width:140px;
+        background:white;
+        border:1.5px solid #E8E3D9;
+        border-radius:12px 12px 0 12px;
+        padding:11px 14px;
+        box-shadow:0 4px 18px rgba(26,23,20,.13);
+        font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+        font-size:12px; color:#1A1714; line-height:1.45;
+      ">
+        <span id="cl-clippy-text"></span>
+        <button class="sim-btn" id="cl-clippy-close" style="
+          display:block; margin-top:8px; margin-left:auto;
+          background:#F0EDE8; border:none; border-radius:6px;
+          padding:3px 10px; font-size:11px; color:#6B6B6B;
+          cursor:pointer;
+        ">× Dispensar</button>
+      </div>
+      <!-- Clippy image -->
+      <img src="assets/clippy.png" width="136" height="126"
+           style="display:block;image-rendering:auto;" alt="Assistente">
+    </div>
+
   </div><!-- tab-claudio -->
 
 </div><!-- outer -->
 
 <style>
   @keyframes cl-pulse {
-    0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.45); }
-    50%      { box-shadow: 0 0 0 12px rgba(245,158,11,0); }
+    0%,100% { box-shadow: 0 0 0 0 rgba(217,119,87,.45); }
+    50%      { box-shadow: 0 0 0 14px rgba(217,119,87,0); }
   }
 
   /* ─ Hover / pressed effects for Cláudio sim-btns ─────────────── */
@@ -852,8 +901,8 @@
   }
   /* keep / accept / big recommended buttons — strong glow */
   .sim-btn.cl-hov.cl-prominent {
-    filter: brightness(1.14) saturate(1.15);
-    box-shadow: 0 3px 14px rgba(0,0,0,.18);
+    filter: brightness(1.1) saturate(1.12);
+    box-shadow: 0 4px 16px rgba(217,119,87,.30);
   }
   /* Pressed flash */
   .sim-btn.cl-act {
@@ -864,6 +913,25 @@
   /* Ghost/link buttons get an underline accent on hover */
   .sim-btn.cl-hov[style*="text-decoration"] {
     color: #7c3aed !important;
+  }
+
+  /* Clippy entrance / exit */
+  @keyframes cl-clippy-in {
+    from { opacity:0; transform:translateY(18px) scale(.92); }
+    to   { opacity:1; transform:translateY(0)    scale(1);   }
+  }
+  @keyframes cl-clippy-out {
+    from { opacity:1; transform:translateY(0)    scale(1);   }
+    to   { opacity:0; transform:translateY(18px) scale(.92); }
+  }
+  #cl-clippy { display:none; }
+  #cl-clippy.visible {
+    display:flex !important;
+    animation: cl-clippy-in .35s cubic-bezier(.22,1,.36,1) both;
+  }
+  #cl-clippy.hiding {
+    display:flex !important;
+    animation: cl-clippy-out .25s ease-in both;
   }
 </style>
 
@@ -1817,9 +1885,12 @@ let clRafId       = null;
 let clPath        = null;       // current simulated path
 let clPathIdx     = 0;
 let clPathStartW  = 0;          // wall-clock ms when path started
-let clWaiting     = false;      // true during inter-move pause
-let clWaitUntil   = 0;          // wall-clock ms when pause ends
-let clPlaySpeed   = 1.0;        // fallback playback multiplier (slider overrides)
+let clWaiting       = false;      // true during inter-move pause
+let clWaitUntil     = 0;          // wall-clock ms when pause ends
+let clHesitating    = false;      // cursor arrived, dwelling before click fires
+let clHesitateUntil = 0;          // wall-clock ms when click fires
+let clHesitateEl    = null;       // element snapshot to click after dwell
+let clPlaySpeed     = 1.0;        // fallback playback multiplier (slider overrides)
 
 // How many cursor arrivals before advancing each state
 const CL_VISITS = [4, 6, 3, 8, 5, 2];
@@ -1865,6 +1936,38 @@ function clTick(now) {
   // Clear
   clCtx.clearRect(0, 0, W, H);
 
+  // ── Hesitation: cursor arrived, dwell before click ─────────────────
+  if (clHesitating) {
+    if (now >= clHesitateUntil) {
+      clHesitating = false;
+      // Fire the click
+      const el = clHesitateEl;
+      clHesitateEl = null;
+      clFlashPressedEl(el);
+      // Now decide: was it a dismiss or a state-advancing visit?
+      const isDismiss = el?.id === 'cl-clippy-close';
+      if (!isDismiss) {
+        clVisits++;
+        const wasState = clState;
+        if (clVisits >= (CL_VISITS[clState] || 4)) {
+          clVisits = 0;
+          clState  = (clState + 1) % 6;
+          clSetState(clState);
+          if (clState === 2) clCountdownStart = Date.now();
+        }
+        clWaiting   = true;
+        clWaitUntil = now + clPauseMs(clState !== wasState);
+      } else {
+        clWaiting   = true;
+        clWaitUntil = now + 200 + Math.random() * 300;
+      }
+    }
+    clUpdateButtonStates();
+    clDrawCursor(clCtx, clCurX, clCurY);
+    clRafId = requestAnimationFrame(clTick);
+    return;
+  }
+
   // ── Waiting between moves ───────────────────────────────────────────
   if (clWaiting) {
     if (now >= clWaitUntil) {
@@ -1896,23 +1999,10 @@ function clTick(now) {
     // Path finished?
     if (clPathIdx >= clPath.length - 1) {
       clPath = null;
-      clVisits++;
-
-      // Advance state?
-      const wasState = clState;
-      if (clVisits >= (CL_VISITS[clState] || 4)) {
-        clVisits = 0;
-        clState  = (clState + 1) % 6;
-        clSetState(clState);
-        // Update fake countdown if entering state 2
-        if (clState === 2) clCountdownStart = Date.now();
-      }
-      // Realistic pause before next move
-      clWaiting   = true;
-      clWaitUntil = now + clPauseMs(clState !== wasState);
-
-      // Brief press flash on the last target
-      clFlashPressed();
+      // Enter hesitation phase: dwell at target before committing the click
+      clHesitating    = true;
+      clHesitateUntil = now + clHesitateMs();
+      clHesitateEl    = clHoveredEl;  // snapshot the element under cursor now
     }
   } else if (!clWaiting) {
     // No path and not waiting — jump-start
@@ -1922,6 +2012,9 @@ function clTick(now) {
 
   // Update countdown display when on offer screen
   if (clState === 2) clUpdateCountdown();
+
+  // ── Clippy random popup ──────────────────────────────────────────────
+  clClippyTick(now);
 
   // ── Hover / pressed feedback on buttons ──────────────────────────────
   clUpdateButtonStates();
@@ -1967,12 +2060,100 @@ function clUpdateButtonStates() {
   }
 }
 
-function clFlashPressed() {
-  // Flash the element the cursor currently sits on (or last hovered)
-  const el = clHoveredEl;
+function clFlashPressedEl(el) {
   if (!el) return;
   el.classList.add('cl-act');
   setTimeout(() => el.classList.remove('cl-act'), 120);
+  if (el.id === 'cl-clippy-close') clClippyHide();
+}
+
+function clFlashPressed() {
+  clFlashPressedEl(clHoveredEl);
+}
+
+// ── Commit-click hesitation delay ────────────────────────────────────
+// Models deliberation: most clicks are quick (base + small jitter),
+// but occasionally the user lingers significantly before committing.
+function clHesitateMs() {
+  const base = parseFloat(document.getElementById('p-cl-hesit-base')?.value ?? 90);
+  const rand = parseFloat(document.getElementById('p-cl-hesit-rand')?.value ?? 120);
+  // Triangle distribution on [0, rand] — mostly low, rarely max
+  const jitter = (Math.random() + Math.random()) * rand / 2;
+  // 8 % chance of a genuine "wait, am I sure?" pause (+200–600 ms)
+  const doubt  = Math.random() < 0.08 ? 200 + Math.random() * 400 : 0;
+  return base + jitter + doubt;
+}
+
+// ── Clippy popup system ───────────────────────────────────────────────
+
+const CL_CLIPPY_MSGS = [
+  'Olá! Parece que você está <b>encerrando sua assinatura</b>.<br>Posso te ajudar a <b>ficar</b>? 😊',
+  'Ei! Sabia que sua equipe acessou o Cláudio <b>1.247 vezes</b> neste mês? Parece bastante uso para cancelar!',
+  'Detectei <b>47 pessoas</b> que vão perder o acesso. Quer me deixar notificá-las antes?',
+  'Você tem <b>R$&nbsp;4.680 motivos</b> para reconsiderar. Apenas dizendo…',
+  'Posso te conectar a um especialista em <b>3 minutos</b>! Eles adoram esse tipo de conversa.',
+  'Detectei que você <b>não salvou sua pesquisa</b>. Tem certeza que quer sair sem terminar?',
+  'Seu contrato vence em <b>dez/2026</b>. Cancelar agora ativa a cláusula de multa automática!',
+  'Lindo dia para <b>continuar sendo cliente Enterprise</b>, não é? ✨',
+  'Ops! Notei que você ainda <b>não assinalou todas as caixas</b>. Precisa de ajuda para entender os termos?',
+  'Você sabia que <b>97% dos clientes</b> que chegam até aqui acabam ficando? Pense nisso!',
+];
+
+let clClippyVisible   = false;
+let clClippyHiding    = false;
+let clClippyNextAt    = 0;     // wall-clock ms when to show next popup
+let clClippyAutoHide  = 0;     // auto-dismiss at this timestamp
+let clClippyHideTimer = null;  // setTimeout handle for exit animation
+
+function clClippyTick(now) {
+  if (!clClippyVisible && !clClippyHiding) {
+    if (clClippyNextAt === 0) {
+      // First schedule: 14–26 s after tab opens
+      clClippyNextAt = now + 14000 + Math.random() * 12000;
+    } else if (now >= clClippyNextAt) {
+      clClippyShow();
+    }
+  }
+  // Auto-hide after 9–13 s if cursor doesn’t dismiss it
+  if (clClippyVisible && now >= clClippyAutoHide) {
+    clClippyHide();
+  }
+}
+
+function clClippyShow() {
+  if (clClippyVisible || clClippyHiding) return;  // single-instance guard
+  const el  = document.getElementById('cl-clippy');
+  const txt = document.getElementById('cl-clippy-text');
+  if (!el || !txt) return;
+  const msg = CL_CLIPPY_MSGS[Math.floor(Math.random() * CL_CLIPPY_MSGS.length)];
+  txt.innerHTML = msg;
+  el.classList.remove('hiding');
+  el.classList.add('visible');
+  clClippyVisible  = true;
+  clClippyHiding   = false;
+  clClippyAutoHide = performance.now() + 9000 + Math.random() * 4000;
+  // Interrupt whatever the cursor is doing — dismiss on very next move
+  clPath    = null;
+  clWaiting = true;
+  clWaitUntil = performance.now() + 120 + Math.random() * 180;
+}
+
+function clClippyHide() {
+  if (!clClippyVisible && !clClippyHiding) return;  // already hidden
+  clearTimeout(clClippyHideTimer);
+  const el = document.getElementById('cl-clippy');
+  if (!el) return;
+  clClippyVisible = false;
+  clClippyHiding  = true;
+  el.classList.remove('visible');
+  el.classList.add('hiding');
+  // After exit animation (~250 ms), remove class and reschedule
+  clClippyHideTimer = setTimeout(() => {
+    el.classList.remove('hiding');
+    clClippyHiding  = false;
+    // Next popup: 18–42 s later
+    clClippyNextAt  = performance.now() + 18000 + Math.random() * 24000;
+  }, 300);
 }
 
 // ── Realistic inter-move pause model ────────────────────────────────
@@ -2057,17 +2238,25 @@ function clStartNextMove() {
 function clGetTargets() {
   if (!clCanvas) return [];
   const cr  = clCanvas.getBoundingClientRect();
+
+  // Collect buttons from the current dark-pattern state
   const sel = document.getElementById(`cstate-${clState}`);
-  if (!sel) return [];
-  return Array.from(sel.querySelectorAll('.sim-btn'))
+  const stateBtns = sel ? Array.from(sel.querySelectorAll('.sim-btn')) : [];
+
+  // If Clippy is up, also include its dismiss button (cursor may choose to close it)
+  const clippyBtns = clClippyVisible
+    ? Array.from(document.querySelectorAll('#cl-clippy .sim-btn'))
+    : [];
+
+  return [...stateBtns, ...clippyBtns]
     .map(btn => {
       const r = btn.getBoundingClientRect();
       return {
         id : btn.id,
         cx : r.left - cr.left + r.width  / 2,
         cy : r.top  - cr.top  + r.height / 2,
-        rw : r.width  / 2,   // half-width for scatter/miss bounds
-        rh : r.height / 2,   // half-height for scatter/miss bounds
+        rw : r.width  / 2,
+        rh : r.height / 2,
         w  : Math.max(24, Math.min(r.width, r.height) * 0.75),
       };
     })
@@ -2080,6 +2269,11 @@ function clGetTargets() {
 
 function clPickTarget(targets) {
   if (!targets.length) return null;
+  // When Clippy is visible, always dismiss it first
+  if (clClippyVisible) {
+    const dismiss = targets.find(t => t.id === 'cl-clippy-close');
+    if (dismiss) return dismiss;
+  }
   const fwdId  = CL_FWD[clState];
   const fwd    = targets.find(t => t.id === fwdId);
   // Avoid re-visiting wherever the cursor already sits
