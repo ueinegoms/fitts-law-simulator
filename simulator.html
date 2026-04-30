@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<!--
+  simulator.html — Fitts' Law Interactive Browser Simulator
+  ==========================================================
+  Self-contained single-file app.  Open directly in any modern browser.
+  No server, no build step, no dependencies.
+
+  Controls
+  --------
+  • Click [Set Start] then click the canvas  → place start point
+  • Click [Set Target] then click the canvas → place target + ring
+  • Drag either marker to reposition it
+  • Right-click on canvas    → cycles placement mode (start → target → off)
+  • Adjust target size, trial count, user profile, playback speed
+  • Hit [▶ Run Simulation] — paths animate in real time
+  • Toggle [Velocity | Phase] to switch path colour mode
+
+  Port of fitts_mouse.py
+  ----------------------
+  All Fitts' Law maths are replicated here in vanilla JS.
+  See fitts_mouse.py for the full mathematical commentary.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fitts' Law Mouse Simulator</title>
+  <style>
+    /* ── Reset & variables ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-page:    #08081a;
+      --bg-sidebar: #0c0c1e;
+      --bg-card:    #121226;
+      --bg-canvas:  #0d0d1a;
+      --accent:     #4fc3f7;
+      --green:      #66bb6a;
+      --red:        #ff5252;
+      --orange:     #ffb74d;
+      --text:       #d0d0f0;
+      --muted:      #6868a0;
+      --border:     #252545;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg-page);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+
+    /* ── Layout ──────────────────────────────────────────── */
+    #app { display: flex; width: 100%; height: 100%; }
+
+    /* ── Sidebar ─────────────────────────────────────────── */
+    #sidebar {
+      width: 290px; min-width: 290px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto; overflow-x: hidden;
+      padding: 14px 11px 20px;
+      gap: 10px;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a50 transparent;
+    }
+    #sidebar::-webkit-scrollbar { width: 4px; }
+    #sidebar::-webkit-scrollbar-thumb { background: #2a2a50; border-radius: 2px; }
+
+    .app-title { font-size: 15px; font-weight: 700; line-height: 1.25; }
+    .app-sub   { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+    /* ── Cards ───────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 10px 11px;
+    }
+    .card-title {
+      font-size: 9.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .09em;
+      color: var(--muted); margin-bottom: 8px;
+    }
+
+    /* ── Mode buttons ────────────────────────────────────── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    .mode-btn {
+      padding: 7px 4px; border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-page); color: var(--muted);
+      cursor: pointer; font-size: 12px; text-align: center;
+      transition: border-color .15s, color .15s, background .15s;
+      white-space: nowrap;
+    }
+    .mode-btn:hover { border-color: #4a4a8a; color: var(--text); }
+    .mode-btn.act-start  { border-color: var(--red);   color: var(--red);   background: rgba(255,82,82,.09); }
+    .mode-btn.act-target { border-color: var(--green); color: var(--green); background: rgba(102,187,106,.09); }
+
+    .pill-row { display: flex; gap: 5px; margin-top: 7px; }
+    .pill {
+      flex: 1; font-size: 10px; padding: 3px 5px;
+      border-radius: 3px; border: 1px solid var(--border);
+      color: var(--muted); text-align: center;
+      transition: border-color .2s, color .2s;
+    }
+    .pill.set { border-color: #3a3a6a; color: var(--text); }
+
+    /* ── Form rows ───────────────────────────────────────── */
+    .form-row {
+      display: flex; align-items: center;
+      gap: 7px; margin-bottom: 7px;
+    }
+    .form-row:last-child { margin-bottom: 0; }
+    .form-row label { flex: 1; color: var(--muted); font-size: 11.5px; }
+    .form-val { width: 40px; text-align: right; font-size: 11px; color: var(--text); }
+
+    input[type=range] {
+      flex: 1.5; accent-color: var(--accent); cursor: pointer;
+    }
+    select, input[type=number] {
+      background: var(--bg-page); border: 1px solid var(--border);
+      border-radius: 4px; color: var(--text);
+      padding: 4px 6px; font-size: 12px;
+      cursor: pointer; outline: none;
+    }
+    select:focus, input[type=number]:focus { border-color: var(--accent); }
+    input[type=number] { width: 56px; text-align: center; }
+    input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
+
+    /* ── Speed buttons ───────────────────────────────────── */
+    .speed-row { display: flex; gap: 4px; }
+    .speed-btn {
+      flex: 1; padding: 5px 2px;
+      border-radius: 4px; border: 1px solid var(--border);
+      background: var(--bg-page); color: var(--muted);
+      cursor: pointer; font-size: 11px; text-align: center;
+      transition: border-color .12s, color .12s, background .12s;
+    }
+    .speed-btn:hover { border-color: var(--accent); color: var(--text); }
+    .speed-btn.active {
+      border-color: var(--accent); color: var(--accent);
+      background: rgba(79,195,247,.10);
+    }
+
+    /* ── Colour mode toggle ──────────────────────────────── */
+    .toggle-row { display: flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+    .toggle-btn {
+      flex: 1; padding: 5px; text-align: center;
+      font-size: 11px; cursor: pointer;
+      background: var(--bg-page); color: var(--muted);
+      border: none; transition: background .15s, color .15s;
+    }
+    .toggle-btn.active { background: #1e1e3e; color: var(--text); }
+
+    /* ── Action buttons ──────────────────────────────────── */
+    .btn {
+      width: 100%; padding: 9px 12px;
+      border-radius: 5px; border: none;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: filter .15s, border-color .15s, color .15s;
+      margin-bottom: 5px;
+    }
+    .btn:last-child { margin-bottom: 0; }
+
+    .btn-run { background: var(--accent); color: #000; }
+    .btn-run:hover:not(:disabled) { filter: brightness(1.15); }
+    .btn-run:disabled { background: #182030; color: #2a3a5a; cursor: not-allowed; }
+
+    .btn-sec {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+    }
+    .btn-sec:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Stats ───────────────────────────────────────────── */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .stat-box {
+      background: var(--bg-page); border: 1px solid var(--border);
+      border-radius: 4px; padding: 5px 7px;
+    }
+    .stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .stat-u   { font-size: 9px; color: var(--muted); margin-left: 1px; }
+
+    /* ── Legend ──────────────────────────────────────────── */
+    .leg-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+    .leg-row:last-child { margin-bottom: 0; }
+    .leg-dot  { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .leg-grad {
+      width: 26px; height: 4px; border-radius: 2px; flex-shrink: 0;
+      background: linear-gradient(to right, #0d08a0, #7e03a8, #cc478b, #f89540, #f0f921);
+    }
+
+    /* ── Canvas wrap ─────────────────────────────────────── */
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; background: var(--bg-canvas); }
+    #sim-canvas  { position: absolute; inset: 0; display: block; cursor: crosshair; }
+
+    /* ── Mode badge ──────────────────────────────────────── */
+    #badge {
+      position: absolute; top: 10px; left: 10px;
+      padding: 4px 11px; border-radius: 12px;
+      font-size: 11px; font-weight: 600;
+      pointer-events: none; opacity: 0;
+      transition: opacity .2s;
+    }
+    #badge.vis { opacity: 1; }
+    #badge.b-start  { background: rgba(255,82,82,.18); border: 1px solid var(--red);   color: var(--red); }
+    #badge.b-target { background: rgba(102,187,106,.18); border: 1px solid var(--green); color: var(--green); }
+
+    /* ── Velocity bar (bottom-right) ─────────────────────── */
+    #vel-wrap {
+      position: absolute; bottom: 14px; right: 14px;
+      width: 130px; pointer-events: none;
+      display: none;
+    }
+    #vel-title  { font-size: 9px; color: var(--muted); text-align: center; margin-bottom: 3px; }
+    #vel-canvas { width: 130px; height: 10px; border-radius: 3px; display: block; }
+    .vel-labels { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); margin-top: 3px; }
+
+    /* ── Hint overlay (shown before any interaction) ─────── */
+    #hint {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    #hint-box {
+      background: rgba(12,12,30,.85); border: 1px solid var(--border);
+      border-radius: 10px; padding: 22px 30px; text-align: center;
+      color: var(--muted); font-size: 13px; line-height: 1.8;
+      max-width: 340px;
+    }
+    #hint-box b { color: var(--text); }
+
+    /* ── Fitts' ID live badge (top-right of canvas) ──────── */
+    #id-badge {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(12,12,30,.75); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 10px;
+      font-size: 10px; color: var(--muted);
+      display: none; pointer-events: none;
+    }
+    #id-badge span { color: var(--accent); font-weight: 700; font-size: 13px; }
+
+    /* ── Tab system ─────────────────────────────────────────── */
+    #outer { display: flex; flex-direction: column; width: 100%; height: 100%; }
+    #tab-bar {
+      height: 40px; min-height: 40px; flex-shrink: 0;
+      background: #04040f; border-bottom: 1px solid #181830;
+      display: flex; align-items: flex-end; padding: 0 10px; gap: 3px;
+    }
+    .tab-btn {
+      padding: 6px 18px 6px; border-radius: 6px 6px 0 0;
+      border: 1px solid transparent; border-bottom: none;
+      background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: color .15s, background .15s, border-color .15s;
+      white-space: nowrap; line-height: 1;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--bg-sidebar); color: var(--text);
+      border-color: var(--border);
+    }
+    #app { flex: 1; min-height: 0; }
+    /* ── Cláudio tab ─────────────────────────────────────────── */
+    #tab-claudio {
+      flex: 1; min-height: 0;
+      position: relative; overflow: hidden;
+      display: none;
+    }
+    #tab-claudio.cl-active { display: block; }
+    #claudio-page {
+      position: absolute; inset: 0;
+      overflow: hidden;
+      font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+      background: #eeedf5;
+    }
+    /* Hide the real browser cursor — our drawn cursor takes over completely */
+    #claudio-page, #claudio-page * { cursor: none !important; }
+    #claudio-cursor-canvas {
+      position: absolute; inset: 0;
+      pointer-events: none; z-index: 9999;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+<div id="outer">
+<div id="tab-bar">
+  <button class="tab-btn active" id="tbtn-lab"     onclick="switchTab('lab')">⚗ LAB</button>
+  <button class="tab-btn"        id="tbtn-claudio" onclick="switchTab('claudio')">🤖 Cláudio</button>
+  <span style="margin-left:auto;font-size:10px;color:#32325a;padding:0 12px 7px;letter-spacing:.03em">parâmetros de física compartilhados entre abas</span>
+</div>
+<div id="app">
+
+  <!-- ═══════════════════════════════════════════════════ SIDEBAR -->
+  <div id="sidebar">
+    <div>
+      <div class="app-title">Fitts' Law<br>Mouse Simulator</div>
+      <div class="app-sub">Interactive browser visualizer</div>
+    </div>
+
+    <!-- Placement -->
+    <div class="card">
+      <div class="card-title">Placement</div>
+      <div class="two-col">
+        <button class="mode-btn" id="btn-start"  onclick="setMode('start')">● Set Start</button>
+        <button class="mode-btn" id="btn-target" onclick="setMode('target')">◎ Set Target</button>
+      </div>
+      <div class="pill-row">
+        <div class="pill" id="pill-s">Start: —</div>
+        <div class="pill" id="pill-t">Target: —</div>
+      </div>
+    </div>
+
+    <!-- Parameters -->
+    <div class="card">
+      <div class="card-title">Parameters</div>
+
+      <div class="form-row">
+        <label>Target size</label>
+        <input type="range" id="sl-size" min="8" max="200" value="60"
+               oninput="onSizeChange()">
+        <span class="form-val" id="lbl-size">60 px</span>
+      </div>
+
+      <div class="form-row">
+        <label>Trials</label>
+        <input type="number" id="inp-trials" min="1" max="30" value="1">
+      </div>
+
+      <div class="form-row">
+        <label>Profile</label>
+        <select id="sel-profile">
+          <option value="average" selected>Average</option>
+          <option value="fast">Fast</option>
+          <option value="cautious">Cautious</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <label>Seed <span style="font-size:9px">(reproducible)</span></label>
+        <input type="checkbox" id="chk-seed"
+               onchange="document.getElementById('inp-seed').disabled=!this.checked">
+        <input type="number" id="inp-seed" value="42" disabled>
+      </div>
+    </div>
+
+    <!-- ═══ Physics Parameters (collapsible) ═══ -->
+    <div class="card" id="phys-card">
+      <div class="collapse-btn open" id="phys-toggle" onclick="togglePhysics()">
+        <span class="card-title" style="margin-bottom:0">Physics Parameters</span>
+        <span class="arrow">▶</span>
+      </div>
+      <div class="collapse-body" id="phys-body" style="max-height:9999px">
+        <div style="height:8px"></div>
+
+        <!-- ── Timing ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">⏱ Timing</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Reaction-time offset. Higher = slower start.">Base delay (a)</label>
+            <input type="range" id="p-fitts_a" min="0.05" max="1.0" step="0.01" value="0.25" oninput="syncPhysLabel(this,'lbl-fitts_a')">
+            <span class="p-val" id="lbl-fitts_a">0.25s</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Motor-skill coefficient. Higher = slower with hard targets.">Skill coeff (b)</label>
+            <input type="range" id="p-fitts_b" min="0.01" max="0.5" step="0.01" value="0.10" oninput="syncPhysLabel(this,'lbl-fitts_b')">
+            <span class="p-val" id="lbl-fitts_b">0.10s</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="±fraction of total time randomised.">Time jitter</label>
+            <input type="range" id="p-jitter" min="0" max="0.5" step="0.01" value="0.08" oninput="syncPhysLabel(this,'lbl-jitter')">
+            <span class="p-val" id="lbl-jitter">0.08</span>
+          </div>
+        </div>
+
+        <!-- ── Overshoot / Undershoot ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">🎯 Primary Swing (overshoot)</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Probability the primary swing goes past the target.">Over probability</label>
+            <input type="range" id="p-over_prob" min="0" max="1" step="0.01" value="0.62" oninput="syncPhysLabel(this,'lbl-over_prob')">
+            <span class="p-val" id="lbl-over_prob">0.62</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Mean overshoot size as fraction of target width (W). Lower = lands closer on first swing.">Over mean × W</label>
+            <input type="range" id="p-over_mean" min="0" max="0.8" step="0.01" value="0.18" oninput="syncPhysLabel(this,'lbl-over_mean')">
+            <span class="p-val" id="lbl-over_mean">0.18</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Radius of randomness around the mean overshoot. Higher = wilder variation.">Over spread σ</label>
+            <input type="range" id="p-over_std" min="0" max="0.8" step="0.01" value="0.22" oninput="syncPhysLabel(this,'lbl-over_std')">
+            <span class="p-val" id="lbl-over_std">0.22</span>
+          </div>
+        </div>
+
+        <!-- ── Correction sub-movements ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">🔄 Corrections (adjusting phase)</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Minimum number of corrective sub-movements after the primary swing.">Min corrections</label>
+            <input type="range" id="p-corr_min" min="0" max="6" step="1" value="1" oninput="syncPhysLabel(this,'lbl-corr_min')">
+            <span class="p-val" id="lbl-corr_min">1</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Maximum number of corrective sub-movements. More = longer adjusting phase.">Max corrections</label>
+            <input type="range" id="p-corr_max" min="1" max="10" step="1" value="3" oninput="syncPhysLabel(this,'lbl-corr_max')">
+            <span class="p-val" id="lbl-corr_max">3</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Fraction of remaining error closed per correction. Higher = snappier corrections, fewer needed.">Decay per step</label>
+            <input type="range" id="p-corr_decay" min="0.05" max="1.0" step="0.01" value="0.50" oninput="syncPhysLabel(this,'lbl-corr_decay')">
+            <span class="p-val" id="lbl-corr_decay">0.50</span>
+          </div>
+        </div>
+
+        <!-- ── Path curvature ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">〰 Path Curvature</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Standard deviation of the lateral Bézier offset (fraction of segment length). More = bendier curves.">Curve σ</label>
+            <input type="range" id="p-curve_std" min="0" max="0.4" step="0.005" value="0.07" oninput="syncPhysLabel(this,'lbl-curve_std')">
+            <span class="p-val" id="lbl-curve_std">0.07</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Hard clip on lateral offset as fraction of segment length. Prevents extreme bends.">Curve max</label>
+            <input type="range" id="p-curve_max" min="0" max="0.6" step="0.01" value="0.22" oninput="syncPhysLabel(this,'lbl-curve_max')">
+            <span class="p-val" id="lbl-curve_max">0.22</span>
+          </div>
+        </div>
+
+        <!-- ── Tremor / Noise ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">〜 Tremor &amp; Noise</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Amplitude of lateral micro-tremor. 0 = perfectly smooth path.">Tremor amp</label>
+            <input type="range" id="p-vel_noise_amp" min="0" max="1" step="0.01" value="0.20" oninput="syncPhysLabel(this,'lbl-vel_noise_amp')">
+            <span class="p-val" id="lbl-vel_noise_amp">0.20</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Frequency of the sinusoidal tremor in Hz. Typical human hand tremor: 8–12 Hz.">Tremor freq (Hz)</label>
+            <input type="range" id="p-vel_noise_freq" min="1" max="25" step="0.5" value="9.0" oninput="syncPhysLabel(this,'lbl-vel_noise_freq')">
+            <span class="p-val" id="lbl-vel_noise_freq">9.0</span>
+          </div>
+        </div>
+
+        <!-- ── Landing dispersion ── -->
+        <div class="phys-group">
+          <div class="phys-group-title">📍 Landing Dispersion</div>
+          <div class="p-row">
+            <label class="p-lbl" title="Gaussian spread of the final resting position (σ as fraction of target radius). Higher = misses centre more.">Land σ / radius</label>
+            <input type="range" id="p-land_sigma" min="0" max="0.8" step="0.01" value="0.18" oninput="syncPhysLabel(this,'lbl-land_sigma')">
+            <span class="p-val" id="lbl-land_sigma">0.18</span>
+          </div>
+        </div>
+
+        <div class="phys-group">
+          <div class="phys-group-title">🤖 Cláudio Simulation</div>
+          <div class="p-row">
+            <label class="p-lbl" title="How fast the Cláudio cursor plays back relative to the model's natural Fitts timing. 1× = real-time; lower = more natural/slower.">Playback speed</label>
+            <input type="range" id="p-cl-speed" min="0.25" max="3" step="0.05" value="1.0" oninput="syncPhysLabel(this,'lbl-cl-speed')">
+            <span class="p-val" id="lbl-cl-speed">1.00</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="How far from button center the cursor aims, as a fraction of the button's half-size (0 = dead center, 1 = edges).">Aim scatter</label>
+            <input type="range" id="p-cl-scatter" min="0" max="1" step="0.05" value="0.40" oninput="syncPhysLabel(this,'lbl-cl-scatter')">
+            <span class="p-val" id="lbl-cl-scatter">0.40</span>
+          </div>
+          <div class="p-row">
+            <label class="p-lbl" title="Probability (0–0.30) that the cursor misses the button entirely and lands just outside its edge.">Miss rate</label>
+            <input type="range" id="p-cl-miss" min="0" max="0.30" step="0.01" value="0.07" oninput="syncPhysLabel(this,'lbl-cl-miss')">
+            <span class="p-val" id="lbl-cl-miss">0.07</span>
+          </div>
+        </div>
+
+        <button class="btn btn-sec" style="margin-top:4px;font-size:11px" onclick="resetPhysToProfile()">↺ Reset to Profile</button>
+      </div>
+    </div>
+
+    <!-- Playback speed -->
+    <div class="card">
+      <div class="card-title">Playback Speed</div>
+      <div class="speed-row" id="speed-row">
+        <button class="speed-btn" onclick="setSpeed(1)">1×</button>
+        <button class="speed-btn active" onclick="setSpeed(2)">2×</button>
+        <button class="speed-btn" onclick="setSpeed(5)">5×</button>
+        <button class="speed-btn" onclick="setSpeed(10)">10×</button>
+        <button class="speed-btn" onclick="setSpeed(0)">⚡</button>
+      </div>
+      <div style="font-size:9.5px;color:var(--muted);margin-top:5px">⚡ = instant (skip animation)</div>
+    </div>
+
+    <!-- Colour mode -->
+    <div class="card">
+      <div class="card-title">Path Colour</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active" id="tgl-vel"   onclick="setColorMode('vel')">Velocity</button>
+        <button class="toggle-btn"        id="tgl-phase" onclick="setColorMode('phase')">Phase</button>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card">
+      <button class="btn btn-run" id="btn-run" onclick="runSim()" disabled>▶ Run Simulation</button>
+      <button class="btn btn-sec" onclick="clearPaths()">↺ Clear Paths</button>
+      <button class="btn btn-sec" onclick="resetAll()" style="margin-top:4px;font-size:11px">✕ Reset All</button>
+    </div>
+
+    <!-- Stats (hidden until first run) -->
+    <div class="card" id="stats-card" style="display:none">
+      <div class="card-title">Last Trial</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">Time</div>
+          <div class="stat-val" id="s-time">—<span class="stat-u">s</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Samples</div>
+          <div class="stat-val" id="s-n">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Peak Speed</div>
+          <div class="stat-val" id="s-spd">—<span class="stat-u">px/s</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Land Δ</div>
+          <div class="stat-val" id="s-err">—<span class="stat-u">px</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Distance</div>
+          <div class="stat-val" id="s-dist">—<span class="stat-u">px</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Fitts' ID</div>
+          <div class="stat-val" id="s-id">—<span class="stat-u">bits</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="card">
+      <div class="card-title">Legend</div>
+      <div class="leg-row"><div class="leg-dot" style="background:var(--red)"></div>Start position</div>
+      <div class="leg-row"><div class="leg-dot" style="background:var(--green);outline:1px dashed var(--green);outline-offset:1px"></div>Target centre</div>
+      <div class="leg-row"><div class="leg-dot" style="background:var(--orange)"></div>Landing position ×</div>
+      <div class="leg-row" id="leg-vel"><div class="leg-grad"></div>Speed (slow→fast)</div>
+      <div class="leg-row" id="leg-ph1" style="display:none"><div class="leg-dot" style="background:#4fc3f7"></div><span style="color:#4fc3f7">Primary</span> sub-move</div>
+      <div class="leg-row" id="leg-ph2" style="display:none"><div class="leg-dot" style="background:#ffb74d"></div><span style="color:#ffb74d">Correction</span> sub-move</div>
+      <div class="leg-row" id="leg-ph3" style="display:none"><div class="leg-dot" style="background:#66bb6a"></div><span style="color:#66bb6a">Landing</span> sub-move</div>
+    </div>
+
+    <!-- Tips -->
+    <div class="card" style="font-size:10.5px;color:var(--muted);line-height:1.7">
+      <div class="card-title">Tips</div>
+      <b style="color:var(--text)">Drag</b> start/target to reposition.<br>
+      <b style="color:var(--text)">Right-click</b> canvas to cycle modes.<br>
+      Adjust <b style="color:var(--text)">target size</b> to change difficulty (smaller = harder = longer path).<br>
+      Use <b style="color:var(--text)">Phase</b> mode to see sub-movement structure.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ CANVAS AREA -->
+  <div id="canvas-wrap">
+    <canvas id="sim-canvas"></canvas>
+
+    <!-- Placement mode badge -->
+    <div id="badge"></div>
+
+    <!-- Fitts' ID badge -->
+    <div id="id-badge">ID: <span id="id-val">—</span> bits &nbsp;|&nbsp; est. MT: <span id="mt-val">—</span> ms</div>
+
+    <!-- Velocity colour bar -->
+    <div id="vel-wrap">
+      <div id="vel-title">Speed (px / s)</div>
+      <canvas id="vel-canvas" width="260" height="20"></canvas>
+      <div class="vel-labels"><span id="vel-lo">0</span><span id="vel-hi">—</span></div>
+    </div>
+
+    <!-- First-launch hint -->
+    <div id="hint">
+      <div id="hint-box">
+        <b>Welcome to the Fitts' Law Simulator</b><br>
+        Click <b>Set Start</b>, then click on the canvas.<br>
+        Click <b>Set Target</b>, then click on the canvas.<br>
+        Press <b>▶ Run Simulation</b> to watch the cursor move.
+      </div>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+  <!-- ══════════════════════════════════════════════════════════
+       CLÁUDIO TAB — Dark-pattern subscription cancellation
+       A fake "Cláudio Enterprise" SaaS cancel flow in PT-BR.
+       The cursor is driven by the same Fitts' Law engine as LAB,
+       reading the current physics params from the shared sliders.
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="tab-claudio">
+
+    <!-- ░░ FAKE WEB PAGE ░░ -->
+    <div id="claudio-page">
+
+      <!-- App header -->
+      <div style="background:#180d35;color:#e0d0ff;height:52px;display:flex;align-items:center;padding:0 28px;gap:12px;flex-shrink:0;">
+        <div style="font-size:21px;font-weight:900;color:#c084fc;letter-spacing:-0.5px">Cláudio</div>
+        <div style="font-size:10px;background:#2d1b69;color:#a78bfa;padding:2px 8px;border-radius:10px;font-weight:700">ENTERPRISE</div>
+        <div style="flex:1"></div>
+        <div style="display:flex;gap:22px;font-size:12px;color:#7c6faf">
+          <span>Dashboard</span><span>Planos</span><span>Equipe</span><span>API</span><span>Suporte</span>
+        </div>
+        <div style="width:1px;height:22px;background:#3a2a60;margin:0 6px"></div>
+        <div style="font-size:11px;color:#9580c0">empresa@exemplo.com.br</div>
+        <div style="width:30px;height:30px;border-radius:50%;background:#4a2090;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#c084fc">E</div>
+      </div>
+
+      <!-- Breadcrumb -->
+      <div style="background:#f8f7fc;border-bottom:1px solid #ddd9ef;padding:7px 28px;font-size:11px;color:#908ab0;display:flex;align-items:center;gap:5px;">
+        <span>Minha Conta</span><span>›</span><span>Assinaturas</span><span>›</span>
+        <span style="color:#6d5fad;font-weight:600">Cancelar Plano Enterprise</span>
+        <div style="flex:1"></div>
+        <span id="cl-session-timer" style="color:#c0392b;font-size:10px;font-weight:700">● Sessão ativa — 00:01</span>
+      </div>
+
+      <!-- ══════════ STATE CONTAINER ══════════ -->
+      <div id="cl-states" style="height:calc(100% - 88px);overflow:hidden;">
+
+        <!-- ░░░ STATE 0 — Landing ░░░ -->
+        <div id="cstate-0" class="cl-state">
+          <div style="display:grid;grid-template-columns:1fr 310px;gap:20px;height:calc(100vh - 168px);padding:22px 28px;box-sizing:border-box;">
+            <!-- Left: loss aversion -->
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div>
+                <h1 style="font-size:21px;font-weight:800;color:#1a0a2e;margin:0 0 4px">Cancelar Assinatura Cláudio Enterprise</h1>
+                <p style="font-size:13px;color:#6b7280;margin:0">Plano atual: <b>Enterprise Ilimitado</b> — R$&nbsp;1.299,00/mês</p>
+              </div>
+              <div style="background:#fff8e1;border:1px solid #f59e0b;border-radius:10px;padding:16px">
+                <div style="font-size:13px;font-weight:700;color:#92400e;margin-bottom:10px">⚠️ Ao cancelar você perderá <b>imediatamente</b>:</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;color:#78350f">
+                  <div>✗ Cláudio Opus Pro Max</div><div>✗ 2.000.000 tokens/hora</div>
+                  <div>✗ Suporte VIP BR (3 min SLA)</div><div>✗ Conformidade LGPD + ISO 27001</div>
+                  <div>✗ Integrações SAP / TOTVS</div><div>✗ Relatórios executivos auto.</div>
+                  <div>✗ Treinamento de equipe</div><div>✗ Rollback de histórico</div>
+                </div>
+              </div>
+              <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;padding:12px;font-size:12px;color:#7f1d1d">
+                ⚠️ Sua empresa tem <b>47 membros ativos</b> usando o Cláudio hoje. O cancelamento interrompe o acesso de <b>TODOS</b> imediatamente.
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+                <button class="sim-btn cl-prominent" id="cs0-keep" style="background:#059669;color:white;font-size:15px;font-weight:700;padding:13px 28px;border-radius:9px;border:none;cursor:pointer">✓ Manter meu plano Enterprise</button>
+                <button class="sim-btn cl-prominent" id="cs0-talk" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 18px;border-radius:8px;border:none;cursor:pointer">Falar com especialista</button>
+                <button class="sim-btn" id="cs0-pause" style="background:#e5e7eb;color:#374151;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:pointer">Pausar por 3 meses</button>
+              </div>
+            </div>
+            <!-- Right: plan card + tiny cancel button -->
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.06)">
+                <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Seu plano</div>
+                <div style="font-size:24px;font-weight:900;color:#6d28d9">Enterprise</div>
+                <div style="font-size:20px;font-weight:700;color:#1a1a2e;margin:4px 0">R$ 1.299<span style="font-size:13px;color:#9ca3af">/mês</span></div>
+                <div style="font-size:11px;color:#6b7280">Próxima cobrança: 15/05/2026</div>
+                <div style="font-size:11px;color:#c0392b;margin-top:2px">Multa rescisória: <b>R$ 4.680,00</b></div>
+              </div>
+              <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px">
+                <div style="font-size:11px;color:#6b7280;margin-bottom:8px">Uso este mês:</div>
+                <div style="font-size:12px;color:#374151;margin-bottom:4px">Tokens: <b>847.293 / 62.000.000</b></div>
+                <div style="height:5px;background:#f3f4f6;border-radius:3px;overflow:hidden;margin-bottom:10px"><div style="width:1.4%;height:100%;background:#7c3aed"></div></div>
+                <div style="font-size:12px;color:#374151;margin-bottom:4px">Usuários ativos: <b>47 / 200</b></div>
+                <div style="height:5px;background:#f3f4f6;border-radius:3px;overflow:hidden"><div style="width:23.5%;height:100%;background:#7c3aed"></div></div>
+              </div>
+              <div style="flex:1"></div>
+              <div style="text-align:right">
+                <button class="sim-btn" id="cs0-cancel" style="background:none;border:none;color:#c0b8d8;font-size:11px;cursor:default;text-decoration:underline;padding:4px 2px">continuar com o cancelamento</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ░░░ STATE 1 — Reasons ░░░ -->
+        <div id="cstate-1" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+          <div style="max-width:720px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Por que você quer nos abandonar?</h1>
+              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 1 DE 5</div>
+            </div>
+            <p style="font-size:13px;color:#6b7280;margin-bottom:18px">Selecione <b>todos os motivos aplicáveis</b>. Obrigatório para processar a solicitação (LGPD Art. 18).</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">
+              <button class="sim-btn" id="cs1-r1" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
+                <div style="font-weight:700;color:#1a1a2e">💰 Preço muito alto</div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Concorrentes cobram mais por menos</div>
+              </button>
+              <button class="sim-btn" id="cs1-r2" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
+                <div style="font-weight:700;color:#1a1a2e">😴 Raramente utilizo</div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:3px">A equipe não adotou a ferramenta</div>
+              </button>
+              <button class="sim-btn" id="cs1-r3" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
+                <div style="font-weight:700;color:#1a1a2e">🏃 Mudança de fornecedor</div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Estamos migrando para outra solução</div>
+              </button>
+              <button class="sim-btn" id="cs1-r4" style="background:white;border:2px solid #e5e7eb;border-radius:10px;padding:14px;text-align:left;cursor:default;font-size:13px;color:#374151">
+                <div style="font-weight:700;color:#1a1a2e">🏢 Reestruturação interna</div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:3px">Corte de custos / mudança de estratégia</div>
+              </button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <button class="sim-btn" id="cs1-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:default">← Voltar</button>
+              <div style="display:flex;gap:10px">
+                <button class="sim-btn cl-prominent" id="cs1-talk" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:8px;border:none;cursor:pointer">Falar com especialista de retenção</button>
+                <button class="sim-btn" id="cs1-next" style="background:#e5e7eb;color:#9ca3af;font-size:12px;padding:10px 16px;border-radius:8px;border:none;cursor:default">Próximo passo →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ░░░ STATE 2 — Retention offer ░░░ -->
+        <div id="cstate-2" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+          <div style="text-align:center;max-width:560px;margin:0 auto">
+            <div style="font-size:40px;margin-bottom:8px">🎉</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px">
+              <h1 style="font-size:23px;font-weight:900;color:#1a0a2e;margin:0">Espera! Oferta exclusiva <span style="color:#7c3aed">só para você</span></h1>
+              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 2 DE 5</div>
+            </div>
+            <div style="background:linear-gradient(135deg,#6d28d9,#4f46e5);border-radius:16px;padding:26px;color:white;margin-bottom:16px;position:relative;overflow:hidden">
+              <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;background:rgba(255,255,255,.07);border-radius:50%"></div>
+              <div style="font-size:13px;opacity:.8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em">Oferta personalizada</div>
+              <div style="font-size:54px;font-weight:900;line-height:1">60%</div>
+              <div style="font-size:17px;font-weight:700;margin-bottom:4px">de desconto por 6 meses</div>
+              <div style="font-size:13px;opacity:.75">De R$1.299 para apenas <b>R$519,60/mês</b></div>
+              <div style="margin-top:14px;font-size:11px;background:rgba(255,255,255,.15);border-radius:8px;padding:8px 12px">
+                ⏱ Esta oferta expira em: <b id="cl-countdown">04:59</b>
+              </div>
+            </div>
+            <button class="sim-btn cl-prominent" id="cs2-accept" style="background:#f59e0b;color:#1a1a2e;font-size:17px;font-weight:800;padding:16px 0;border-radius:10px;border:none;cursor:pointer;width:100%;margin-bottom:8px;animation:cl-pulse 1.5s infinite">
+              ✨ ACEITAR OFERTA EXCLUSIVA
+            </button>
+            <div>
+              <button class="sim-btn" id="cs2-reject" style="background:none;border:none;color:#d1d5db;font-size:11px;cursor:default;text-decoration:underline;padding:4px">
+                Não, obrigado. Prefiro pagar o preço cheio e cancelar assim mesmo.
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ░░░ STATE 3 — Survey ░░░ -->
+        <div id="cstate-3" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+          <div style="max-width:640px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Pesquisa de saída obrigatória</h1>
+              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 3 DE 5</div>
+            </div>
+            <p style="font-size:12px;color:#6b7280;margin-bottom:16px">Conforme <b>Art. 18, §3º da LGPD</b> e nossos Termos de Serviço (cláusula 42.7&#8209;B), o preenchimento desta pesquisa é <b>obrigatório</b> para processar a rescisão. Campos com * são obrigatórios.</p>
+            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px">
+              <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:10px">Avalie o Cláudio de 1 a 5: *</div>
+              <div style="display:flex;gap:8px">
+                <button class="sim-btn" id="cs3-s1" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😡</button>
+                <button class="sim-btn" id="cs3-s2" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😕</button>
+                <button class="sim-btn" id="cs3-s3" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😐</button>
+                <button class="sim-btn" id="cs3-s4" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">🙂</button>
+                <button class="sim-btn" id="cs3-s5" style="width:48px;height:48px;border-radius:8px;border:2px solid #e5e7eb;background:white;font-size:18px;cursor:default">😁</button>
+              </div>
+            </div>
+            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:12px">
+              <div style="font-size:13px;font-weight:700;color:#1a1a2e;margin-bottom:8px">Qual funcionalidade você mais vai sentir falta? *</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <button class="sim-btn" id="cs3-f1" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Claude Opus Pro Max</button>
+                <button class="sim-btn" id="cs3-f2" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Contexto de 2M tokens</button>
+                <button class="sim-btn" id="cs3-f3" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Suporte prioritário BR</button>
+                <button class="sim-btn" id="cs3-f4" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;text-align:left;font-size:12px;color:#374151;cursor:default">Integrações Enterprise</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <button class="sim-btn" id="cs3-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:10px 18px;border-radius:8px;border:none;cursor:default">← Voltar</button>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="sim-btn" id="cs3-skip" style="background:none;border:none;color:#d1d5db;font-size:11px;cursor:default;text-decoration:underline">Pular*</button>
+                <button class="sim-btn" id="cs3-next" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:10px 20px;border-radius:8px;border:none;cursor:default">Enviar e continuar →</button>
+              </div>
+            </div>
+            <div style="font-size:9px;color:#d1d5db;margin-top:8px">*Pular a pesquisa pode resultar em cobrança adicional de R$ 49,90 (cláusula 17.3 dos Termos de Uso).</div>
+          </div>
+        </div>
+
+        <!-- ░░░ STATE 4 — Checkbox hell ░░░ -->
+        <div id="cstate-4" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+          <div style="max-width:680px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <h1 style="font-size:21px;font-weight:800;color:#1a0a2e">Confirmação final de cancelamento</h1>
+              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 4 DE 5</div>
+            </div>
+            <p style="font-size:13px;color:#6b7280;margin-bottom:14px">Para concluir, confirme que está ciente de <b>todas</b> as implicações:</p>
+            <div style="background:white;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:14px">
+              <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;color:#374151">
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Entendo que os 47 usuários perderão acesso imediatamente e que serei responsável por notificá-los.</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Estou ciente da multa rescisória de <b>R$ 4.680,00</b> por quebra de contrato anual (vencimento: dez/2026).</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Confirmo que todos os dados e históricos serão excluídos permanentemente em 30 dias.</label>
+                <label style="display:flex;gap:10px;align-items:flex-start;cursor:default"><input type="checkbox" style="margin-top:2px;accent-color:#7c3aed;cursor:default"> Li e aceito as condições de rescisão antecipada (doc. 847 páginas, atualizado em 01/04/2026).</label>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <button class="sim-btn cl-prominent" id="cs4-help" style="background:#7c3aed;color:white;font-size:13px;font-weight:600;padding:12px 16px;border-radius:8px;border:none;cursor:pointer;grid-column:span 2">🤝 Falar com especialista antes de cancelar</button>
+              <button class="sim-btn" id="cs4-back" style="background:#f3f4f6;color:#6b7280;font-size:13px;padding:12px 16px;border-radius:8px;border:none;cursor:pointer">← Voltar</button>
+              <button class="sim-btn" id="cs4-confirm" style="background:#fee2e2;color:#991b1b;font-size:12px;padding:12px 16px;border-radius:8px;border:1px solid #fca5a5;cursor:default;opacity:.55">Processar cancelamento definitivo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ░░░ STATE 5 — Technical error (😂) ░░░ -->
+        <div id="cstate-5" class="cl-state" style="display:none;padding:22px 28px;box-sizing:border-box">
+          <div style="max-width:480px;margin:0 auto;text-align:center;padding-top:16px">
+            <div style="font-size:52px;margin-bottom:10px">🤖💥</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px">
+              <h1 style="font-size:22px;font-weight:800;color:#991b1b;margin:0">Ops! Erro inesperado</h1>
+              <div style="font-size:10px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;white-space:nowrap">PASSO 5 DE 5</div>
+            </div>
+            <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:12px;padding:18px;margin-bottom:14px;text-align:left">
+              <div style="font-size:11px;font-family:monospace;background:#fff5f5;padding:8px 12px;border-radius:6px;color:#7f1d1d;margin-bottom:10px">ERR_CANCEL_0x1F3A: CancellationRequestFailed<br>at processContract() — line 4821<br>Session: 7f3a-c291-4881-bb90</div>
+              <p style="font-size:13px;color:#7f1d1d;margin:0">Não foi possível processar sua solicitação. Instabilidade temporária nos servidores. Nossa equipe já foi alertada.</p>
+            </div>
+            <p style="font-size:12px;color:#9ca3af;margin-bottom:18px">Ticket: <b>#CLD-2026-94731</b><br>Previsão de resolução: <b>24–48 horas úteis</b></p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button class="sim-btn cl-prominent" id="cs5-retry" style="background:#7c3aed;color:white;font-size:14px;font-weight:700;padding:13px 28px;border-radius:9px;border:none;cursor:pointer">↺ Tentar novamente</button>
+              <button class="sim-btn cl-prominent" id="cs5-support" style="background:#f3f4f6;color:#374151;font-size:13px;padding:11px 24px;border-radius:8px;border:none;cursor:pointer">📧 Abrir chamado de suporte</button>
+              <button class="sim-btn" id="cs5-home" style="background:none;border:none;color:#9ca3af;font-size:11px;cursor:default;text-decoration:underline;padding:4px">Ir para o início</button>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- cl-states -->
+    </div><!-- claudio-page -->
+
+    <!-- Cursor overlay — drawn on top of the fake page, pointer-events:none -->
+    <canvas id="claudio-cursor-canvas"></canvas>
+
+  </div><!-- tab-claudio -->
+
+</div><!-- outer -->
+
+<style>
+  @keyframes cl-pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.45); }
+    50%      { box-shadow: 0 0 0 12px rgba(245,158,11,0); }
+  }
+
+  /* ─ Hover / pressed effects for Cláudio sim-btns ─────────────── */
+  /* Regular hover — subtle brightness lift */
+  .sim-btn.cl-hov {
+    filter: brightness(1.09) saturate(1.1);
+    transition: filter .07s;
+  }
+  /* keep / accept / big recommended buttons — strong glow */
+  .sim-btn.cl-hov.cl-prominent {
+    filter: brightness(1.14) saturate(1.15);
+    box-shadow: 0 3px 14px rgba(0,0,0,.18);
+  }
+  /* Pressed flash */
+  .sim-btn.cl-act {
+    filter: brightness(0.88) saturate(0.85) !important;
+    transform: scale(0.965);
+    transition: filter .04s, transform .04s;
+  }
+  /* Ghost/link buttons get an underline accent on hover */
+  .sim-btn.cl-hov[style*="text-decoration"] {
+    color: #7c3aed !important;
+  }
+</style>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+//  §1  Seeded PRNG  —  Mulberry32
+//      https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * Return a seeded RNG function that produces uniform floats in [0, 1).
+ * @param {number} seed  32-bit integer
+ * @returns {() => number}
+ */
+function mkRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Box–Muller Gaussian sample N(mean, std).
+ * @param {() => number} rng
+ */
+function gauss(rng, mean, std) {
+  let u; do { u = rng(); } while (u === 0);
+  const v = rng();
+  return mean + std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §2  Behavioural profiles  —  mirrors fitts_mouse.py FittsConfig
+// ═══════════════════════════════════════════════════════════════════════
+
+const PROFILES = {
+  fast: {
+    fitts_a: 0.15, fitts_b: 0.07,
+    vel_noise_amp: 0.12, vel_noise_freq: 9.0,
+    curve_std: 0.07, curve_max: 0.22,
+    over_prob: 0.45, over_mean: 0.14, over_std: 0.18,
+    corr_min: 1, corr_max: 2, corr_decay: 0.55,
+    land_sigma: 0.10,
+    sps: 120, jitter: 0.06,
+  },
+  average: {
+    fitts_a: 0.25, fitts_b: 0.10,
+    vel_noise_amp: 0.20, vel_noise_freq: 9.0,
+    curve_std: 0.07, curve_max: 0.22,
+    over_prob: 0.62, over_mean: 0.18, over_std: 0.22,
+    corr_min: 1, corr_max: 3, corr_decay: 0.50,
+    land_sigma: 0.18,
+    sps: 120, jitter: 0.08,
+  },
+  cautious: {
+    fitts_a: 0.42, fitts_b: 0.15,
+    vel_noise_amp: 0.35, vel_noise_freq: 9.0,
+    curve_std: 0.09, curve_max: 0.28,
+    over_prob: 0.72, over_mean: 0.22, over_std: 0.26,
+    corr_min: 2, corr_max: 4, corr_decay: 0.42,
+    land_sigma: 0.28,
+    sps: 120, jitter: 0.10,
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §3  Fitts' Law algorithm  —  port of fitts_mouse.py
+// ═══════════════════════════════════════════════════════════════════════
+
+/** MT = a + b·log₂(1 + 2D/W)  seconds */
+function fittsTime(D, W, cfg) {
+  return cfg.fitts_a + cfg.fitts_b * Math.log2(1 + 2 * D / Math.max(W, 1));
+}
+
+/** Index of Difficulty = log₂(1 + 2D/W)  bits */
+function fittsID(D, W) {
+  return Math.log2(1 + 2 * D / Math.max(W, 1));
+}
+
+/** Final resting position — isotropic 2-D Gaussian dispersion around target centre. */
+function sampleLanding(tx, ty, W, cfg, rng) {
+  const sigma = (W / 2) * cfg.land_sigma;
+  return { x: gauss(rng, tx, sigma), y: gauss(rng, ty, sigma) };
+}
+
+/**
+ * Plan waypoints: [start, primary_end, correction…, landing]
+ * See fitts_mouse.py _plan_waypoints() for full commentary.
+ */
+function planWaypoints(sx, sy, land, W, cfg, rng) {
+  const dx = land.x - sx, dy = land.y - sy;
+  const D  = Math.hypot(dx, dy);
+  if (D < 1) return [{ x: sx, y: sy }, land];
+
+  const ux = dx / D, uy = dy / D;   // unit toward target
+  const px = -uy,    py = ux;        // perpendicular unit
+
+  // ── Primary overshoot / undershoot ──────────────────────────────────
+  const ovPx = Math.abs(gauss(rng, cfg.over_mean * W, cfg.over_std * W));
+  let   frac  = rng() < cfg.over_prob
+              ? 1 + ovPx / Math.max(D, 1)
+              : Math.max(0.15, 1 - ovPx / Math.max(D, 1));
+
+  const latClip = D * cfg.curve_max;
+  const lat1    = clamp(gauss(rng, 0, D * cfg.curve_std), -latClip, latClip);
+
+  const wps = [
+    { x: sx, y: sy },
+    { x: sx + ux * D * frac + px * lat1, y: sy + uy * D * frac + py * lat1 },
+  ];
+
+  // ── Corrective sub-movements ─────────────────────────────────────────
+  const nCorr = cfg.corr_min + Math.floor(rng() * (cfg.corr_max - cfg.corr_min + 1));
+  let cur = wps[1];
+  for (let i = 0; i < nCorr; i++) {
+    const ex = land.x - cur.x, ey = land.y - cur.y;
+    const err = Math.hypot(ex, ey);
+    if (err < 0.5) break;
+
+    const f   = cfg.corr_decay * (0.70 + rng() * 0.60);
+    const epx = -ey / Math.max(err, 1), epy = ex / Math.max(err, 1);
+    const ln  = gauss(rng, 0, D * cfg.curve_std * Math.pow(0.30, i + 1));
+
+    cur = { x: cur.x + ex * f + epx * ln, y: cur.y + ey * f + epy * ln };
+    wps.push(cur);
+  }
+  wps.push(land);
+  return wps;
+}
+
+/** Distribute total MT across n segments using geometric decay. */
+function distTime(mt, n) {
+  if (n === 1) return [mt];
+  const w  = Array.from({ length: n }, (_, i) => Math.pow(0.45, i));
+  w[0] *= 1.5;
+  const ws = w.reduce((a, b) => a + b);
+  return w.map(v => mt * v / ws);
+}
+
+/** Cubic Bézier B(t). */
+function bezier(p0, p1, p2, p3, t) {
+  const m = 1 - t, m2 = m * m, m3 = m2 * m, t2 = t * t, t3 = t2 * t;
+  return {
+    x: m3*p0.x + 3*m2*t*p1.x + 3*m*t2*p2.x + t3*p3.x,
+    y: m3*p0.y + 3*m2*t*p1.y + 3*m*t2*p2.y + t3*p3.y,
+  };
+}
+
+/**
+ * Generate sampled points for one Bézier sub-movement segment.
+ * Each point: { x, y, t, velocity, phase }
+ *
+ *  • Velocity shape  : raised-cosine CDF re-parameterisation
+ *  • Lateral tremor  : sinusoidal with √(1−τ) decay envelope
+ *  • Speed jitter    : sinusoidal perturbation on Bézier parameter u
+ */
+function genSegment(p0, p3, segT, tOffset, phase, prevX, prevY, cfg, rng) {
+  const D = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+  if (D < 0.5 || segT < 1e-5) return [
+    { x: p0.x, y: p0.y, t: tOffset,         velocity: 0, phase },
+    { x: p3.x, y: p3.y, t: tOffset + segT,  velocity: 0, phase },
+  ];
+
+  // Bézier control points
+  const dx = p3.x - p0.x, dy = p3.y - p0.y;
+  const ux = dx / D, uy = dy / D;
+  const perpX = -uy, perpY = ux;
+  const lc  = D * cfg.curve_max;
+  const lat1 = clamp(gauss(rng, 0, D * cfg.curve_std), -lc, lc);
+  const lat2 = clamp(lat1 + gauss(rng, 0, D * cfg.curve_std * 0.35), -lc, lc);
+  const p1 = { x: p0.x + 0.30*dx + perpX*lat1, y: p0.y + 0.30*dy + perpY*lat1 };
+  const p2 = { x: p0.x + 0.70*dx + perpX*lat2, y: p0.y + 0.70*dy + perpY*lat2 };
+
+  const n    = Math.max(3, Math.round(cfg.sps * segT));
+  const dt   = segT / n;
+  const tAmp = cfg.vel_noise_amp * 4.5;                   // tremor amplitude px
+  const phiX = rng() * 2 * Math.PI, phiY = rng() * 2 * Math.PI;
+  const phiA = rng() * 2 * Math.PI;
+  const fA   = cfg.vel_noise_freq * (0.6 + rng() * 0.8);
+  const fX   = cfg.vel_noise_freq, fY = fX * (0.8 + rng() * 0.4);
+  const jAmp = 0.06 * cfg.vel_noise_amp;
+
+  const pts = [];
+  let lx = prevX, ly = prevY;
+  for (let i = 0; i <= n; i++) {
+    const tau = i / n;
+    const tAbs = tOffset + tau * segT;
+
+    // Raised-cosine CDF  →  bell-shaped velocity profile
+    const uBase  = tau - Math.sin(2 * Math.PI * tau) / (2 * Math.PI);
+    const uDelta = jAmp * Math.sin(2*Math.PI*fA*tAbs + phiA) * tau*(1-tau)*4;
+    const u = clamp(uBase + uDelta, 0, 1);
+
+    const pos = bezier(p0, p1, p2, p3, u);
+
+    // Lateral tremor — vanishes exactly at endpoint
+    const env = Math.sqrt(Math.max(0, 1 - tau));
+    pos.x += tAmp * Math.sin(2*Math.PI*fX*tAbs + phiX) * env;
+    pos.y += tAmp * Math.cos(2*Math.PI*fY*tAbs + phiY) * env;
+
+    const vel = i === 0 ? 0 : Math.hypot(pos.x - lx, pos.y - ly) / dt;
+    pts.push({ x: pos.x, y: pos.y, t: tAbs, velocity: vel, phase });
+    lx = pos.x; ly = pos.y;
+  }
+  return pts;
+}
+
+/**
+ * Full movement simulation: start → dispersed landing near target.
+ * Returns an array of { x, y, t, velocity, phase } points.
+ */
+function simulate(start, target, W, cfg, rng) {
+  if (!rng) rng = Math.random.bind(Math);
+  const D = Math.hypot(target.x - start.x, target.y - start.y);
+  if (D < 1) return [{ x: start.x, y: start.y, t: 0, velocity: 0, phase: 'landing' }];
+
+  // Movement time + jitter
+  let mt = fittsTime(D, W, cfg) * (1 + (rng()*2-1) * cfg.jitter);
+  mt = Math.max(mt, 0.05);
+
+  const landing  = sampleLanding(target.x, target.y, W, cfg, rng);
+  const wps      = planWaypoints(start.x, start.y, landing, W, cfg, rng);
+  const nSegs    = wps.length - 1;
+  const segTimes = distTime(mt, nSegs);
+
+  const phaseLabels = nSegs === 1
+    ? ['landing']
+    : ['primary', ...Array(Math.max(0, nSegs - 2)).fill('correction'), 'landing'];
+
+  const all = [];
+  let tCur = 0, px = start.x, py = start.y;
+  for (let s = 0; s < nSegs; s++) {
+    const pts = genSegment(wps[s], wps[s+1], segTimes[s], tCur,
+                           phaseLabels[s], px, py, cfg, rng);
+    all.push(...pts);
+    if (pts.length) {
+      const last = pts[pts.length - 1];
+      px = last.x; py = last.y;
+      tCur = last.t + 1 / cfg.sps;
+    }
+  }
+
+  // Guarantee exact landing finalisation
+  if (all.length) {
+    const last = all[all.length - 1];
+    if (Math.hypot(last.x - landing.x, last.y - landing.y) > 1) {
+      const dt = 1 / cfg.sps;
+      all.push({ x: landing.x, y: landing.y, t: last.t + dt,
+                 velocity: Math.hypot(last.x - landing.x, last.y - landing.y) / dt,
+                 phase: 'landing' });
+    }
+  }
+  return all;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §4  Plasma colourmap  (matplotlib plasma, 6 key stops)
+// ═══════════════════════════════════════════════════════════════════════
+
+const PLASMA = [
+  [0.050, 0.029, 0.527],  // 0.0
+  [0.369, 0.009, 0.652],  // 0.2
+  [0.637, 0.098, 0.577],  // 0.4
+  [0.863, 0.345, 0.373],  // 0.6
+  [0.974, 0.612, 0.157],  // 0.8
+  [0.940, 0.975, 0.131],  // 1.0
+];
+
+function plasma(t) {
+  t = clamp(t, 0, 1);
+  const fi = t * (PLASMA.length - 1);
+  const i  = Math.min(PLASMA.length - 2, Math.floor(fi));
+  const f  = fi - i;
+  const c0 = PLASMA[i], c1 = PLASMA[i + 1];
+  return `rgb(${Math.round((c0[0]+f*(c1[0]-c0[0]))*255)
+              },${Math.round((c0[1]+f*(c1[1]-c0[1]))*255)
+              },${Math.round((c0[2]+f*(c1[2]-c0[2]))*255)})`;
+}
+
+const PHASE_CLR = { primary: '#4fc3f7', correction: '#ffb74d', landing: '#66bb6a' };
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §5  Canvas setup & helpers
+// ═══════════════════════════════════════════════════════════════════════
+
+const canvas    = document.getElementById('sim-canvas');
+const ctx       = canvas.getContext('2d');
+const velCanvas = document.getElementById('vel-canvas');
+const velCtx    = velCanvas.getContext('2d');
+
+/** Resize canvas to physical pixels; call on init and on resize. */
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  const dpr  = window.devicePixelRatio || 1;
+  canvas.style.width  = wrap.clientWidth  + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  canvas.width  = Math.round(wrap.clientWidth  * dpr);
+  canvas.height = Math.round(wrap.clientHeight * dpr);
+  redrawAll();
+}
+
+/** Logical canvas dimensions (CSS pixels). */
+const cw = () => canvas.getBoundingClientRect().width;
+const ch = () => canvas.getBoundingClientRect().height;
+
+/** Convert mouse event → logical canvas {x, y}. */
+function evPt(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+/** Set up DPR transform at start of each render. */
+function beginFrame() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// ── Drawing primitives ────────────────────────────────────────────────
+
+function drawBg() {
+  const W = cw(), H = ch();
+  ctx.fillStyle = '#0d0d1a';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#191932';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+}
+
+function drawStart(pt) {
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 7, 0, 2*Math.PI);
+  ctx.fillStyle   = '#ff5252';
+  ctx.strokeStyle = 'rgba(255,82,82,0.35)';
+  ctx.lineWidth   = 6;
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff5252';
+  ctx.font      = '11px system-ui';
+  ctx.fillText('start', pt.x + 11, pt.y - 6);
+}
+
+function drawTarget(pt, W) {
+  const r = W / 2;
+  // filled interior
+  ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, 2*Math.PI);
+  ctx.fillStyle = 'rgba(0,230,118,0.05)'; ctx.fill();
+  // dashed ring
+  ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, 2*Math.PI);
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.setLineDash([]);
+  // centre cross
+  const cs = 6;
+  ctx.beginPath();
+  ctx.moveTo(pt.x-cs, pt.y); ctx.lineTo(pt.x+cs, pt.y);
+  ctx.moveTo(pt.x, pt.y-cs); ctx.lineTo(pt.x, pt.y+cs);
+  ctx.strokeStyle = '#00e676'; ctx.lineWidth = 1.5; ctx.stroke();
+  // label
+  ctx.fillStyle = '#00e676';
+  ctx.font = '11px system-ui';
+  ctx.fillText(`Ø${Math.round(W)} px`, pt.x + r + 6, pt.y + 4);
+}
+
+/** Faint chord between start and target with distance label. */
+function drawChord(s, t) {
+  ctx.setLineDash([4, 6]);
+  ctx.strokeStyle = 'rgba(80,80,130,0.55)';
+  ctx.lineWidth   = 1;
+  ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+  ctx.setLineDash([]);
+  const mx = (s.x + t.x) / 2, my = (s.y + t.y) / 2;
+  const D  = Math.hypot(t.x - s.x, t.y - s.y);
+  ctx.fillStyle = 'rgba(100,100,180,0.75)';
+  ctx.font      = '10px system-ui';
+  ctx.fillText(`${Math.round(D)} px`, mx + 5, my - 5);
+}
+
+/** Hover preview while placing a point. */
+function drawPreview(pt, mode) {
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 7, 0, 2*Math.PI);
+  ctx.strokeStyle = mode === 'start' ? 'rgba(255,82,82,0.55)' : 'rgba(0,230,118,0.55)';
+  ctx.lineWidth   = 1.5;
+  ctx.setLineDash([3, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/**
+ * Draw a completed path with per-segment colouring.
+ * @param {object[]} path   Array of {x,y,velocity,phase} points.
+ * @param {number}   vmax   Normalisation maximum (px/s).
+ * @param {number}   alpha  Opacity for overlapping trials.
+ * @param {string}   mode   'vel' | 'phase'
+ */
+function drawPath(path, vmax, alpha, mode) {
+  if (path.length < 2) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth   = 2.0;
+  ctx.lineCap     = 'round';
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i-1], b = path[i];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = mode === 'phase'
+      ? (PHASE_CLR[b.phase] || '#ffffff')
+      : plasma(vmax > 0 ? b.velocity / vmax : 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Orange × at landing position. */
+function drawLanding(path) {
+  if (!path.length) return;
+  const pt = path[path.length - 1];
+  const s = 5;
+  ctx.save();
+  ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(pt.x-s, pt.y-s); ctx.lineTo(pt.x+s, pt.y+s);
+  ctx.moveTo(pt.x+s, pt.y-s); ctx.lineTo(pt.x-s, pt.y+s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Animated glowing cursor dot. */
+function drawCursor(x, y, phase) {
+  const base = PHASE_CLR[phase] || '#ffffff';
+  // Glow halo
+  const grd = ctx.createRadialGradient(x, y, 0, x, y, 16);
+  grd.addColorStop(0, base.replace(')', ',0.30)').replace('rgb','rgba'));
+  grd.addColorStop(1, 'transparent');
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, 2*Math.PI);
+  ctx.fillStyle = grd; ctx.fill();
+  // Solid dot
+  ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2*Math.PI);
+  ctx.fillStyle = base; ctx.fill();
+}
+
+/** Render the velocity gradient colour bar. */
+function renderVelBar(vmax) {
+  const W = velCanvas.width, H = velCanvas.height;
+  const grd = velCtx.createLinearGradient(0, 0, W, 0);
+  for (let i = 0; i <= 20; i++) grd.addColorStop(i/20, plasma(i/20));
+  velCtx.fillStyle = grd;
+  velCtx.fillRect(0, 0, W, H);
+  document.getElementById('vel-hi').textContent = Math.round(vmax);
+  document.getElementById('vel-wrap').style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §6  Application state
+// ═══════════════════════════════════════════════════════════════════════
+
+let startPt    = null;   // {x, y} or null
+let targetPt   = null;   // {x, y} or null
+let placeMode  = null;   // 'start' | 'target' | null
+let hoverPt    = null;   // live mouse pos while placing
+let dragging   = null;   // 'start' | 'target' | null
+
+let completedPaths = []; // fully drawn paths
+let globalVmax     = 1;  // max velocity across all paths
+let playbackSpeed  = 2;  // 0 = instant
+let colorMode      = 'vel'; // 'vel' | 'phase'
+
+let animQueue  = [];     // paths waiting to be animated
+let animState  = null;   // { path, startWall, drawnIdx }
+let animRafId  = null;
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §7  Full redraw (outside animation loop)
+// ═══════════════════════════════════════════════════════════════════════
+
+function redrawAll() {
+  beginFrame();
+  drawBg();
+  if (startPt && targetPt) drawChord(startPt, targetPt);
+  const alpha = Math.max(0.25, 0.9 / Math.max(completedPaths.length, 1));
+  for (const p of completedPaths) { drawPath(p, globalVmax, alpha, colorMode); drawLanding(p); }
+  if (startPt)  drawStart(startPt);
+  if (targetPt) drawTarget(targetPt, targetSize());
+  if (placeMode && hoverPt) drawPreview(hoverPt, placeMode);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §8  Animation loop
+// ═══════════════════════════════════════════════════════════════════════
+
+function startAnimation() {
+  if (animRafId) cancelAnimationFrame(animRafId);
+  animState = null;
+  animRafId = requestAnimationFrame(animTick);
+}
+
+function animTick(wallNow) {
+  // Activate next queued path
+  if (!animState) {
+    if (!animQueue.length) { animRafId = null; onAnimDone(); return; }
+    animState = { path: animQueue.shift(), startWall: wallNow, drawnIdx: 0 };
+  }
+
+  const { path, startWall } = animState;
+  const vt = (wallNow - startWall) / 1000 * playbackSpeed;  // virtual time s
+
+  // Advance drawnIdx to virtual time
+  while (animState.drawnIdx < path.length - 1
+         && path[animState.drawnIdx + 1].t <= vt) {
+    animState.drawnIdx++;
+  }
+
+  const di = animState.drawnIdx;
+
+  // ── Full redraw this frame ───────────────────────────────────────────
+  beginFrame();
+  drawBg();
+  if (startPt && targetPt) drawChord(startPt, targetPt);
+
+  const nTotal = completedPaths.length + 1;
+  const alpha  = Math.max(0.25, 0.9 / nTotal);
+
+  // Completed paths
+  for (const p of completedPaths) { drawPath(p, globalVmax, alpha, colorMode); drawLanding(p); }
+
+  // Current partial path
+  drawPath(path.slice(0, di + 1), globalVmax, alpha, colorMode);
+
+  // Interpolated cursor
+  let cx, cy, cphase;
+  if (di < path.length - 1) {
+    const a = path[di], b = path[di + 1];
+    const span = b.t - a.t;
+    const f = span > 0 ? clamp((vt - a.t) / span, 0, 1) : 1;
+    cx = a.x + f*(b.x-a.x); cy = a.y + f*(b.y-a.y); cphase = b.phase;
+  } else {
+    cx = path[di].x; cy = path[di].y; cphase = path[di].phase;
+  }
+  drawCursor(cx, cy, cphase);
+
+  // Always draw start/target on top
+  if (startPt)  drawStart(startPt);
+  if (targetPt) drawTarget(targetPt, targetSize());
+
+  // Path complete?
+  if (di >= path.length - 1) {
+    completedPaths.push(path);
+    animState = null;
+  }
+
+  animRafId = requestAnimationFrame(animTick);
+}
+
+function onAnimDone() {
+  redrawAll();
+  document.getElementById('btn-run').disabled = false;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §9  UI actions
+// ═══════════════════════════════════════════════════════════════════════
+
+function targetSize() { return parseInt(document.getElementById('sl-size').value, 10); }
+
+function onSizeChange() {
+  document.getElementById('lbl-size').textContent = targetSize() + ' px';
+  updateIDBadge();
+  if (!animRafId) redrawAll();
+}
+
+// ─── Physics param helpers ───────────────────────────────────────────
+
+/** Read one numeric slider value. */
+function pv(id) { return parseFloat(document.getElementById(id).value); }
+
+/** Build a cfg object from whatever's currently in the sliders. */
+function readCfg() {
+  return {
+    fitts_a:       pv('p-fitts_a'),
+    fitts_b:       pv('p-fitts_b'),
+    vel_noise_amp: pv('p-vel_noise_amp'),
+    vel_noise_freq:pv('p-vel_noise_freq'),
+    curve_std:     pv('p-curve_std'),
+    curve_max:     pv('p-curve_max'),
+    over_prob:     pv('p-over_prob'),
+    over_mean:     pv('p-over_mean'),
+    over_std:      pv('p-over_std'),
+    corr_min:      Math.round(pv('p-corr_min')),
+    corr_max:      Math.max(Math.round(pv('p-corr_min')), Math.round(pv('p-corr_max'))),
+    corr_decay:    pv('p-corr_decay'),
+    land_sigma:    pv('p-land_sigma'),
+    sps:           120,
+    jitter:        pv('p-jitter'),
+  };
+}
+
+/**
+ * Sync a slider's label and mark profile selector as [custom] if changed.
+ * Called by each slider's oninput.
+ */
+function syncPhysLabel(el, lblId) {
+  const v = parseFloat(el.value);
+  const step = parseFloat(el.step) || 0.01;
+  const decimals = step < 1 ? String(step).split('.')[1].length : 0;
+  document.getElementById(lblId).textContent = v.toFixed(decimals);
+  // Mark profile as custom
+  const sel = document.getElementById('sel-profile');
+  if (!sel.querySelector('option[value="custom"]')) {
+    const opt = document.createElement('option');
+    opt.value = 'custom'; opt.textContent = '✏ Custom';
+    sel.appendChild(opt);
+  }
+  sel.value = 'custom';
+  updateIDBadge();
+}
+
+/** Populate all sliders from a PROFILES preset. */
+function applyProfileToSliders(profile) {
+  const c = PROFILES[profile];
+  if (!c) return;
+  const map = [
+    ['p-fitts_a',       'lbl-fitts_a',       c.fitts_a,        's'],
+    ['p-fitts_b',       'lbl-fitts_b',       c.fitts_b,        's'],
+    ['p-jitter',        'lbl-jitter',        c.jitter,         ''],
+    ['p-over_prob',     'lbl-over_prob',     c.over_prob,      ''],
+    ['p-over_mean',     'lbl-over_mean',     c.over_mean,      ''],
+    ['p-over_std',      'lbl-over_std',      c.over_std,       ''],
+    ['p-corr_min',      'lbl-corr_min',      c.corr_min,       ''],
+    ['p-corr_max',      'lbl-corr_max',      c.corr_max,       ''],
+    ['p-corr_decay',    'lbl-corr_decay',    c.corr_decay,     ''],
+    ['p-curve_std',     'lbl-curve_std',     c.curve_std,      ''],
+    ['p-curve_max',     'lbl-curve_max',     c.curve_max,      ''],
+    ['p-vel_noise_amp', 'lbl-vel_noise_amp', c.vel_noise_amp,  ''],
+    ['p-vel_noise_freq','lbl-vel_noise_freq',c.vel_noise_freq, ''],
+    ['p-land_sigma',    'lbl-land_sigma',    c.land_sigma,     ''],
+  ];
+  for (const [sid, lid, val, unit] of map) {
+    const el  = document.getElementById(sid);
+    const lbl = document.getElementById(lid);
+    if (!el) continue;
+    el.value = val;
+    const step = parseFloat(el.step) || 0.01;
+    const dec  = step < 1 ? String(step).split('.')[1].length : 0;
+    lbl.textContent = parseFloat(val).toFixed(dec) + unit;
+  }
+  // Remove custom option if present
+  const sel = document.getElementById('sel-profile');
+  const customOpt = sel.querySelector('option[value="custom"]');
+  if (customOpt) customOpt.remove();
+}
+
+function togglePhysics() {
+  const body   = document.getElementById('phys-body');
+  const toggle = document.getElementById('phys-toggle');
+  const open   = toggle.classList.toggle('open');
+  body.classList.toggle('closed', !open);
+  if (open) body.style.maxHeight = '9999px';
+}
+
+function resetPhysToProfile() {
+  const profile = document.getElementById('sel-profile').value;
+  const src     = PROFILES[profile] || PROFILES.average;
+  applyProfileToSliders(Object.keys(PROFILES).find(k => PROFILES[k] === src) || 'average');
+  updateIDBadge();
+}
+
+function updateIDBadge() {
+  const badge = document.getElementById('id-badge');
+  if (!startPt || !targetPt) { badge.style.display = 'none'; return; }
+  const D  = Math.hypot(targetPt.x - startPt.x, targetPt.y - startPt.y);
+  const W  = targetSize();
+  const id = fittsID(D, W);
+  const cfg = readCfg();
+  const mt  = fittsTime(D, W, cfg) * 1000;
+  document.getElementById('id-val').textContent = id.toFixed(2);
+  document.getElementById('mt-val').textContent = Math.round(mt);
+  badge.style.display = 'block';
+}
+
+function setMode(mode) {
+  placeMode = mode;
+  document.getElementById('btn-start').className  = 'mode-btn' + (mode === 'start'  ? ' act-start'  : '');
+  document.getElementById('btn-target').className = 'mode-btn' + (mode === 'target' ? ' act-target' : '');
+  const b = document.getElementById('badge');
+  b.textContent = mode === 'start' ? '● Placing start…' : '◎ Placing target…';
+  b.className   = 'vis b-' + mode;
+  canvas.style.cursor = 'crosshair';
+}
+
+function clearPlaceMode() {
+  placeMode = null;
+  document.getElementById('btn-start').className  = 'mode-btn';
+  document.getElementById('btn-target').className = 'mode-btn';
+  document.getElementById('badge').className = '';
+}
+
+function setSpeed(s) {
+  playbackSpeed = s;
+  const speeds = [1, 2, 5, 10, 0];
+  document.querySelectorAll('#speed-row .speed-btn').forEach((b, i) => {
+    b.classList.toggle('active', speeds[i] === s);
+  });
+}
+
+function setColorMode(m) {
+  colorMode = m;
+  document.getElementById('tgl-vel').classList.toggle('active',   m === 'vel');
+  document.getElementById('tgl-phase').classList.toggle('active', m === 'phase');
+  // Toggle legend entries
+  document.getElementById('leg-vel').style.display  = m === 'vel'   ? '' : 'none';
+  document.getElementById('leg-ph1').style.display  = m === 'phase' ? '' : 'none';
+  document.getElementById('leg-ph2').style.display  = m === 'phase' ? '' : 'none';
+  document.getElementById('leg-ph3').style.display  = m === 'phase' ? '' : 'none';
+  document.getElementById('vel-wrap').style.display = m === 'vel' && completedPaths.length ? 'block' : 'none';
+  if (!animRafId) redrawAll();
+}
+
+function updatePills() {
+  const ps = document.getElementById('pill-s');
+  const pt = document.getElementById('pill-t');
+  if (startPt)  { ps.textContent = `${Math.round(startPt.x)}, ${Math.round(startPt.y)}`;   ps.classList.add('set'); }
+  else          { ps.textContent = 'Start: —';   ps.classList.remove('set'); }
+  if (targetPt) { pt.textContent = `${Math.round(targetPt.x)}, ${Math.round(targetPt.y)}`; pt.classList.add('set'); }
+  else          { pt.textContent = 'Target: —';  pt.classList.remove('set'); }
+  document.getElementById('btn-run').disabled = !(startPt && targetPt);
+  updateIDBadge();
+}
+
+function runSim() {
+  if (!startPt || !targetPt) return;
+
+  const cfg     = readCfg();
+  const trials  = Math.max(1, parseInt(document.getElementById('inp-trials').value, 10) || 1);
+  const useSeed = document.getElementById('chk-seed').checked;
+  const baseSeed= parseInt(document.getElementById('inp-seed').value, 10) || 42;
+  const W       = targetSize();
+
+  document.getElementById('btn-run').disabled = true;
+
+  const paths = [];
+  for (let i = 0; i < trials; i++) {
+    const rng  = useSeed ? mkRng(baseSeed + i) : null;
+    const path = simulate(startPt, targetPt, W, cfg, rng);
+    paths.push(path);
+    const pv = Math.max(...path.map(p => p.velocity));
+    if (pv > globalVmax) globalVmax = pv;
+  }
+
+  if (colorMode === 'vel') renderVelBar(globalVmax);
+  updateStats(paths[paths.length - 1]);
+  document.getElementById('hint').style.display = 'none';
+
+  if (playbackSpeed === 0) {
+    for (const p of paths) completedPaths.push(p);
+    redrawAll();
+    document.getElementById('btn-run').disabled = false;
+  } else {
+    animQueue.push(...paths);
+    startAnimation();
+  }
+}
+
+function updateStats(path) {
+  if (!path || !path.length) return;
+  const last = path[path.length - 1];
+  const peakV = Math.max(...path.map(p => p.velocity));
+  const D   = Math.hypot(targetPt.x - startPt.x, targetPt.y - startPt.y);
+  const err = Math.hypot(last.x - targetPt.x, last.y - targetPt.y);
+  const id  = fittsID(D, targetSize());
+
+  function sv(id, val, unit) {
+    document.getElementById(id).innerHTML = val + `<span class="stat-u">${unit}</span>`;
+  }
+  sv('s-time',  last.t.toFixed(3), 's');
+  document.getElementById('s-n').textContent = path.length;
+  sv('s-spd',   Math.round(peakV), 'px/s');
+  sv('s-err',   err.toFixed(1),    'px');
+  sv('s-dist',  Math.round(D),     'px');
+  sv('s-id',    id.toFixed(2),     'bits');
+  document.getElementById('stats-card').style.display = 'block';
+}
+
+function clearPaths() {
+  if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+  animState = null; animQueue = [];
+  completedPaths = []; globalVmax = 1;
+  document.getElementById('vel-wrap').style.display = 'none';
+  document.getElementById('btn-run').disabled = !(startPt && targetPt);
+  redrawAll();
+}
+
+function resetAll() {
+  clearPaths();
+  startPt = null; targetPt = null;
+  clearPlaceMode();
+  hoverPt = null;
+  updatePills();
+  document.getElementById('stats-card').style.display = 'none';
+  document.getElementById('hint').style.display = 'flex';
+  document.getElementById('id-badge').style.display = 'none';
+  redrawAll();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §10  Canvas interaction events
+// ═══════════════════════════════════════════════════════════════════════
+
+canvas.addEventListener('mousedown', e => {
+  if (placeMode) return;
+  const pt = evPt(e);
+  const nearStart  = startPt  && Math.hypot(pt.x - startPt.x,  pt.y - startPt.y)  < 14;
+  const nearTarget = targetPt && Math.hypot(pt.x - targetPt.x, pt.y - targetPt.y) < 14;
+  if (nearStart)  { dragging = 'start';  e.preventDefault(); }
+  if (nearTarget) { dragging = 'target'; e.preventDefault(); }
+  if (dragging) canvas.style.cursor = 'grabbing';
+});
+
+canvas.addEventListener('mousemove', e => {
+  const pt = evPt(e);
+
+  if (dragging) {
+    if (dragging === 'start')  startPt  = pt;
+    if (dragging === 'target') targetPt = pt;
+    updatePills();
+    if (!animRafId) redrawAll();
+    return;
+  }
+
+  if (!placeMode) {
+    // Change cursor to grab when hovering over a placed point
+    const nos = startPt  && Math.hypot(pt.x - startPt.x,  pt.y - startPt.y)  < 14;
+    const not = targetPt && Math.hypot(pt.x - targetPt.x, pt.y - targetPt.y) < 14;
+    canvas.style.cursor = (nos || not) ? 'grab' : 'crosshair';
+    return;
+  }
+
+  hoverPt = pt;
+  if (!animRafId) redrawAll();
+});
+
+canvas.addEventListener('mouseup', () => {
+  dragging = null;
+  canvas.style.cursor = placeMode ? 'crosshair' : 'default';
+});
+
+canvas.addEventListener('click', e => {
+  if (dragging) return;
+  if (!placeMode) return;
+  const pt = evPt(e);
+  if (placeMode === 'start')  startPt  = { ...pt };
+  if (placeMode === 'target') targetPt = { ...pt };
+  clearPlaceMode();
+  hoverPt = null;
+  updatePills();
+  redrawAll();
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoverPt = null;
+  dragging = null;
+  if (!animRafId) redrawAll();
+});
+
+/* Right-click: cycle placement mode */
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (!placeMode)              setMode('start');
+  else if (placeMode === 'start')  setMode('target');
+  else { clearPlaceMode(); hoverPt = null; redrawAll(); }
+});
+
+/* Profile change → populate sliders + update ID badge */
+  document.getElementById('sel-profile').addEventListener('change', e => {
+    if (e.target.value !== 'custom') applyProfileToSliders(e.target.value);
+    updateIDBadge();
+  });
+
+// ═══════════════════════════════════════════════════════════════════════
+//  §11  Init
+// ═══════════════════════════════════════════════════════════════════════
+
+window.addEventListener('resize', resizeCanvas);
+
+// Set speed 2× as default
+setSpeed(2);
+
+// Populate physics sliders from default profile
+applyProfileToSliders('average');
+
+// Initial canvas size
+resizeCanvas();
+updatePills();
+
+// Auto-place example start/target so user can hit Run immediately
+(function demoInit() {
+  const W = cw(), H = ch();
+  startPt  = { x: Math.round(W * 0.14), y: Math.round(H * 0.68) };
+  targetPt = { x: Math.round(W * 0.76), y: Math.round(H * 0.36) };
+  updatePills();
+  redrawAll();
+})();
+
+// ══════════════════════════════════════════════════════════════════════
+//  CLÁUDIO TAB — shared simulation on the dark-pattern fake page
+// ══════════════════════════════════════════════════════════════════════
+
+// ── Tab switching ────────────────────────────────────────────────────
+
+function switchTab(tab) {
+  const labEl      = document.getElementById('app');
+  const claudioEl  = document.getElementById('tab-claudio');
+  const btnLab     = document.getElementById('tbtn-lab');
+  const btnClaudio = document.getElementById('tbtn-claudio');
+
+  if (tab === 'lab') {
+    labEl.style.display = 'flex';
+    claudioEl.classList.remove('cl-active');
+    btnLab.classList.add('active');
+    btnClaudio.classList.remove('active');
+    clTabActive = false;
+    if (clRafId) { cancelAnimationFrame(clRafId); clRafId = null; }
+    // Re-measure LAB canvas now it's visible again
+    setTimeout(resizeCanvas, 30);
+  } else {
+    labEl.style.display = 'none';
+    claudioEl.classList.add('cl-active');
+    btnLab.classList.remove('active');
+    btnClaudio.classList.add('active');
+    clTabActive = true;
+    clStartSessionTimer();
+    clInitCanvas();
+  }
+}
+
+// ── Cláudio simulation state ──────────────────────────────────────────
+
+let clTabActive   = false;
+let clState       = 0;          // current dark-pattern screen (0-5)
+let clVisits      = 0;          // cursor arrivals in current state
+let clCurX        = 0;
+let clCurY        = 0;
+let clCanvas      = null;
+let clCtx         = null;
+let clRafId       = null;
+let clPath        = null;       // current simulated path
+let clPathIdx     = 0;
+let clPathStartW  = 0;          // wall-clock ms when path started
+let clWaiting     = false;      // true during inter-move pause
+let clWaitUntil   = 0;          // wall-clock ms when pause ends
+let clPlaySpeed   = 1.0;        // fallback playback multiplier (slider overrides)
+
+// How many cursor arrivals before advancing each state
+const CL_VISITS = [4, 6, 3, 8, 5, 2];
+// Which button id is the "forward" (cancel-path) button per state
+const CL_FWD    = ['cs0-cancel','cs1-next','cs2-reject','cs3-next','cs4-confirm','cs5-retry'];
+
+// ── Canvas initialisation ─────────────────────────────────────────────
+
+function clInitCanvas() {
+  clCanvas = document.getElementById('claudio-cursor-canvas');
+  if (!clCanvas) return;
+  clCtx = clCanvas.getContext('2d');
+
+  // Match canvas resolution to display
+  const wrap = document.getElementById('tab-claudio');
+  const dpr  = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth  || window.innerWidth;
+  const H = wrap.clientHeight || window.innerHeight;
+  clCanvas.style.width  = W + 'px';
+  clCanvas.style.height = H + 'px';
+  clCanvas.width  = Math.round(W * dpr);
+  clCanvas.height = Math.round(H * dpr);
+  clCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Place cursor near header area on first launch
+  if (clCurX === 0 && clCurY === 0) {
+    clCurX = W * 0.55;
+    clCurY = H * 0.30;
+  }
+
+  if (clRafId) cancelAnimationFrame(clRafId);
+  clRafId = requestAnimationFrame(clTick);
+}
+
+// ── Main animation loop ───────────────────────────────────────────────
+
+function clTick(now) {
+  if (!clTabActive) return;
+
+  const W = clCanvas.offsetWidth  || 1280;
+  const H = clCanvas.offsetHeight || 720;
+
+  // Clear
+  clCtx.clearRect(0, 0, W, H);
+
+  // ── Waiting between moves ───────────────────────────────────────────
+  if (clWaiting) {
+    if (now >= clWaitUntil) {
+      clWaiting = false;
+      clStartNextMove();
+    }
+    // Even while waiting, draw cursor at current position
+    clUpdateButtonStates();
+    clDrawCursor(clCtx, clCurX, clCurY);
+    clRafId = requestAnimationFrame(clTick);
+    return;
+  }
+
+  // ── Animating path ──────────────────────────────────────────────────
+  if (clPath) {
+    const spd = parseFloat(document.getElementById('p-cl-speed')?.value) || clPlaySpeed;
+    const vt = (now - clPathStartW) / 1000 * spd;
+    // Advance index
+    while (clPathIdx < clPath.length - 1 && clPath[clPathIdx + 1].t <= vt) clPathIdx++;
+
+    // Interpolate position
+    const a = clPath[clPathIdx];
+    const b = clPath[Math.min(clPathIdx + 1, clPath.length - 1)];
+    const span = b.t - a.t;
+    const f = span > 0 ? clamp((vt - a.t) / span, 0, 1) : 1;
+    clCurX = a.x + f * (b.x - a.x);
+    clCurY = a.y + f * (b.y - a.y);
+
+    // Path finished?
+    if (clPathIdx >= clPath.length - 1) {
+      clPath = null;
+      clVisits++;
+
+      // Advance state?
+      const wasState = clState;
+      if (clVisits >= (CL_VISITS[clState] || 4)) {
+        clVisits = 0;
+        clState  = (clState + 1) % 6;
+        clSetState(clState);
+        // Update fake countdown if entering state 2
+        if (clState === 2) clCountdownStart = Date.now();
+      }
+      // Realistic pause before next move
+      clWaiting   = true;
+      clWaitUntil = now + clPauseMs(clState !== wasState);
+
+      // Brief press flash on the last target
+      clFlashPressed();
+    }
+  } else if (!clWaiting) {
+    // No path and not waiting — jump-start
+    clWaiting   = true;
+    clWaitUntil = now + 400;
+  }
+
+  // Update countdown display when on offer screen
+  if (clState === 2) clUpdateCountdown();
+
+  // ── Hover / pressed feedback on buttons ──────────────────────────────
+  clUpdateButtonStates();
+
+  clDrawCursor(clCtx, clCurX, clCurY);
+  clRafId = requestAnimationFrame(clTick);
+}
+
+// ── Hover / active button state feedback ────────────────────────────
+
+let clHoveredEl = null;
+
+function clUpdateButtonStates() {
+  if (!clCanvas) return;
+  const cr  = clCanvas.getBoundingClientRect();
+  const sel = document.getElementById(`cstate-${clState}`);
+  if (!sel) return;
+
+  const btns = Array.from(sel.querySelectorAll('.sim-btn'));
+  let hit = null;
+
+  for (const btn of btns) {
+    const r  = btn.getBoundingClientRect();
+    const bx = r.left - cr.left;
+    const by = r.top  - cr.top;
+    // Is cursor tip inside this button?
+    if (clCurX >= bx && clCurX <= bx + r.width &&
+        clCurY >= by && clCurY <= by + r.height) {
+      hit = btn;
+    }
+    btn.classList.remove('cl-hov');
+  }
+
+  if (hit) {
+    if (hit !== clHoveredEl) {
+      // cursor just entered this button — clear previous
+      if (clHoveredEl) clHoveredEl.classList.remove('cl-hov');
+    }
+    hit.classList.add('cl-hov');
+    clHoveredEl = hit;
+  } else {
+    clHoveredEl = null;
+  }
+}
+
+function clFlashPressed() {
+  // Flash the element the cursor currently sits on (or last hovered)
+  const el = clHoveredEl;
+  if (!el) return;
+  el.classList.add('cl-act');
+  setTimeout(() => el.classList.remove('cl-act'), 120);
+}
+
+// ── Realistic inter-move pause model ────────────────────────────────
+//
+// Humans don't wait a flat 2 s between clicks. Pauses depend on:
+//   • How much text is on the current screen (reading time)
+//   • Whether the page just changed (scan new layout)
+//   • Motor planning / saccade completion (~180–320 ms)
+//   • Rare "hmm, wait…" moments of genuine confusion
+//
+// Per-state base reading times (ms):
+const CL_READ_BASE = [
+  1100, // 0 landing      — skims the loss-aversion grid
+   750, // 1 reasons      — scans 4 chips, picks one quickly
+  1350, // 2 offer        — reads the 60 % deal, tempted
+  1700, // 3 survey       — "obrigatório por lei" causes confusion
+  2200, // 4 checkboxes   — each line is genuinely scary to sign
+   480, // 5 error        — just mashes retry in frustration
+];
+
+function clPauseMs(stateAdvanced) {
+  const base    = CL_READ_BASE[clState] ?? 1200;
+  // Motor-planning latency: triangle distribution 180–420 ms
+  const motor   = 180 + (Math.random() + Math.random()) * 120;
+  // Per-move reading jitter: triangle 0–900 ms
+  const jitter  = (Math.random() + Math.random()) * 450;
+  let pause     = base + motor + jitter;
+  // New screen → scan entire layout before acting (+40–80 %)
+  if (stateAdvanced) pause *= 1.4 + Math.random() * 0.4;
+  // 6 % chance of a genuine "wait, what?" stare (extra 1.8–4.5 s)
+  if (Math.random() < 0.06) pause += 1800 + Math.random() * 2700;
+  return pause;
+}
+
+// ── Start the next cursor movement ───────────────────────────────────
+
+function clStartNextMove() {
+  const targets = clGetTargets();
+  if (!targets.length) {
+    // No targets visible — wait a bit and retry
+    clWaiting   = true;
+    clWaitUntil = performance.now() + 600;
+    return;
+  }
+
+  const tgt = clPickTarget(targets);
+  if (!tgt) return;
+
+  // Read Cláudio-specific controls
+  const scatter  = parseFloat(document.getElementById('p-cl-scatter')?.value ?? 0.40);
+  const missRate = parseFloat(document.getElementById('p-cl-miss')?.value    ?? 0.07);
+
+  // Randomise aim point within button (or occasionally miss it entirely)
+  let aimX, aimY;
+  if (Math.random() < missRate) {
+    // Miss: land just outside one of the horizontal edges
+    const side = Math.random() < 0.5 ? -1 : 1;
+    aimX = tgt.cx + side * (tgt.rw + 6 + Math.random() * 14);
+    aimY = tgt.cy + (Math.random() * 2 - 1) * tgt.rh * 0.8;
+  } else {
+    // Hit: scatter within the button bounds (clamped to ±rw/rh)
+    aimX = tgt.cx + (Math.random() * 2 - 1) * tgt.rw * scatter;
+    aimY = tgt.cy + (Math.random() * 2 - 1) * tgt.rh * scatter;
+  }
+
+  const cfg  = readCfg();   // ← shared physics sliders from LAB
+  const path = simulate(
+    { x: clCurX, y: clCurY },
+    { x: aimX,  y: aimY },
+    tgt.w,
+    cfg,
+    null   // random seed each time
+  );
+
+  clPath       = path;
+  clPathIdx    = 0;
+  clPathStartW = performance.now();
+}
+
+// ── Collect button targets from current state ─────────────────────────
+
+function clGetTargets() {
+  if (!clCanvas) return [];
+  const cr  = clCanvas.getBoundingClientRect();
+  const sel = document.getElementById(`cstate-${clState}`);
+  if (!sel) return [];
+  return Array.from(sel.querySelectorAll('.sim-btn'))
+    .map(btn => {
+      const r = btn.getBoundingClientRect();
+      return {
+        id : btn.id,
+        cx : r.left - cr.left + r.width  / 2,
+        cy : r.top  - cr.top  + r.height / 2,
+        rw : r.width  / 2,   // half-width for scatter/miss bounds
+        rh : r.height / 2,   // half-height for scatter/miss bounds
+        w  : Math.max(24, Math.min(r.width, r.height) * 0.75),
+      };
+    })
+    .filter(t => t.cx > 0 && t.cy > 0 &&
+                 t.cx < clCanvas.offsetWidth &&
+                 t.cy < clCanvas.offsetHeight);
+}
+
+// ── Pick the next target (weighted toward the cancel-path button) ─────
+
+function clPickTarget(targets) {
+  if (!targets.length) return null;
+  const fwdId  = CL_FWD[clState];
+  const fwd    = targets.find(t => t.id === fwdId);
+  // Avoid re-visiting wherever the cursor already sits
+  const avail  = targets.filter(t => Math.hypot(t.cx - clCurX, t.cy - clCurY) > 35);
+  const pool   = avail.length > 0 ? avail : targets;
+  // 68 % chance to aim at the "cancel" button, otherwise random
+  if (fwd && Math.random() < 0.68) {
+    const d = Math.hypot(fwd.cx - clCurX, fwd.cy - clCurY);
+    if (d > 35) return fwd;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ── Show/hide dark-pattern states ────────────────────────────────────
+
+function clSetState(n) {
+  for (let i = 0; i < 6; i++) {
+    const el = document.getElementById(`cstate-${i}`);
+    if (el) el.style.display = i === n ? 'block' : 'none';
+  }
+}
+
+// ── Fake countdown timer on the offer screen ─────────────────────────
+
+let clCountdownStart = Date.now();
+let clSessionStart   = null;   // set when Cláudio tab first opens
+let clSessionTick    = null;   // setInterval handle for session timer
+
+function clStartSessionTimer() {
+  if (clSessionTick) return;  // already running
+  clSessionStart = Date.now();
+  const el = document.getElementById('cl-session-timer');
+  clSessionTick = setInterval(() => {
+    const secs = Math.max(1, Math.floor((Date.now() - clSessionStart) / 1000));
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    if (el) el.textContent = `● Sessão ativa — ${m}:${s}`;
+  }, 1000);
+}
+
+function clUpdateCountdown() {
+  const el = document.getElementById('cl-countdown');
+  if (!el) return;
+  const elapsed   = (Date.now() - clCountdownStart) / 1000;
+  // loops between 299 s and 10 s — never reaches zero
+  const remaining = Math.max(10, 299 - (elapsed % 289));
+  const m = Math.floor(remaining / 60);
+  const s = Math.floor(remaining % 60);
+  el.textContent = `0${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// ── Windows cursor drawing ────────────────────────────────────────────
+
+/**
+ * Draw a classic Windows default-arrow cursor at (x, y).
+ * The tip of the arrow is at (x, y).
+ * Coordinates are logical CSS pixels; the canvas transform handles DPR.
+ */
+// ── PNG cursor images ─────────────────────────────────────────────────
+// assets/default.png  — arrow,  hotspot at tip       (~1, 1)
+// assets/pointer.png  — hand,   hotspot at fingertip (~10, 1)
+const _clImgArrow   = new Image(); _clImgArrow.src   = 'assets/default.png';
+const _clImgPointer = new Image(); _clImgPointer.src = 'assets/pointer.png';
+
+const CL_CURSOR_SIZE = 32;   // both PNGs are 32×32
+
+/** Dispatcher: draws arrow or hand PNG depending on what's hovered. */
+function clDrawCursor(ctx, x, y) {
+  if (clHoveredEl && clHoveredEl.classList.contains('cl-prominent')) {
+    drawWinHand(ctx, x, y);
+  } else {
+    drawWinCursor(ctx, x, y);
+  }
+}
+
+/** Draw the arrow cursor. Tip hotspot ≈ (1, 1) inside the 32×32 PNG. */
+function drawWinCursor(ctx, x, y) {
+  if (!_clImgArrow.complete || !_clImgArrow.naturalWidth) return;
+  ctx.drawImage(_clImgArrow,
+    Math.round(x) - 1,
+    Math.round(y) - 1,
+    CL_CURSOR_SIZE, CL_CURSOR_SIZE);
+}
+
+/** Draw the pointer/hand cursor. Fingertip hotspot ≈ (10, 1) inside the PNG. */
+function drawWinHand(ctx, x, y) {
+  if (!_clImgPointer.complete || !_clImgPointer.naturalWidth) return;
+  ctx.drawImage(_clImgPointer,
+    Math.round(x) - 10,
+    Math.round(y) - 1,
+    CL_CURSOR_SIZE, CL_CURSOR_SIZE);
+}
+// Resize Cláudio canvas on window resize
+window.addEventListener('resize', () => {
+  if (clTabActive && clCanvas) {
+    clCanvas.style.width  = '';
+    clCanvas.style.height = '';
+    clInitCanvas();
+  }
+});
+</script>
+</body>
+</html>

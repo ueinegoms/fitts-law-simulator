@@ -1,0 +1,15 @@
+# fitts_mouse simulator — optional dependencies
+#
+# Core library (fitts_mouse.py)
+# ─────────────────────────────
+# Pure Python 3.8+ — no dependencies required.
+#
+# Visualization demo (demo.py)
+# ────────────────────────────
+matplotlib>=3.5
+numpy>=1.21
+#
+# RPA / browser automation (playwright_example.py)
+# ─────────────────────────────────────────────────
+# After pip install, also run:  playwright install chromium
+playwright>=1.30
